@@ -1,0 +1,15 @@
+{
+  "appId": "io.github.shinesdagsbot.qadoc",
+  "appName": "QA Document Control",
+  "webDir": "www",
+  "server": {
+    "url": "https://shinesdags-bot.github.io/QA-Document-C/",
+    "allowNavigation": ["shinesdags-bot.github.io", "*.supabase.co"],
+    "errorPath": "offline.html"
+  },
+  "android": { "backgroundColor": "#0A2463" },
+  "ios": { "backgroundColor": "#0A2463", "contentInset": "never" },
+  "plugins": {
+    "StatusBar": { "style": "DARK", "backgroundColor": "#0A2463", "overlaysWebView": false }
+  }
+}

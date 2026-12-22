@@ -1,0 +1,12 @@
+<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>QA Document Control</title>
+<style>html,body{height:100%;margin:0;background:#0A2463;color:#fff;font:17px -apple-system,system-ui,"Segoe UI",Roboto,sans-serif;display:flex;align-items:center;justify-content:center;text-align:center}
+img{width:150px;height:auto;filter:drop-shadow(0 6px 24px rgba(30,144,255,.35))}h1{font-size:22px;margin:20px 0 6px}p{color:#c4d2f2;margin:0 28px 24px;line-height:1.45}
+button{border:0;border-radius:12px;padding:14px 30px;font-weight:700;font-size:16px;color:#0A2463;background:#fff}button:active{opacity:.8}small{display:block;margin-top:18px;color:#8fa6d8;font-size:13px}</style></head>
+<body><div><img src="icon.png" alt="Meats 'R' Us"><h1>You're offline</h1><p>QA Document Control needs an internet connection to reach your documents. Check your Wi-Fi or mobile data, then try again.</p>
+<button id="r" onclick="retry()">Try again</button><small id="s"></small></div>
+<script>
+var APP="https://shinesdags-bot.github.io/QA-Document-C/";
+function retry(){var s=document.getElementById("s");s.textContent="Checking connection…";
+fetch(APP,{cache:"no-store",mode:"no-cors"}).then(function(){location.href=APP},function(){s.textContent="Still offline. We'll keep trying."})}
+window.addEventListener("online",retry);setInterval(function(){if(navigator.onLine)retry()},15000);
+</script></body></html>
