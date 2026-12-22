@@ -1,6 +1,9 @@
 name: QA Document Control native builds
 on:
   workflow_dispatch:
+    inputs:
+      only: { description: "android | ios | both", default: both }
+      mac: { description: "macOS runner label", default: macos-latest }
   push:
     branches: [main]
     paths: ["native/**", ".github/workflows/native.yml"]
@@ -8,6 +11,7 @@ permissions:
   contents: write
 jobs:
   android:
+    if: ${{ github.event_name != 'workflow_dispatch' || inputs.only != 'ios' }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -38,7 +42,8 @@ jobs:
         env: { GH_TOKEN: "${{ github.token }}" }
         run: gh release create "qa-android-${{ github.run_number }}" QA-Document-Control-unsigned.apk --prerelease --title "QA Document Control Android 1.0 (${{ github.run_number }}, unsigned)" --notes "Unsigned build; the signed APK is attached separately."
   ios:
-    runs-on: macos-latest
+    if: ${{ github.event_name != 'workflow_dispatch' || inputs.only != 'android' }}
+    runs-on: ${{ inputs.mac || 'macos-latest' }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
