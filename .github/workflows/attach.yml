@@ -1,0 +1,17 @@
+name: Attach signed APK to release
+on:
+  push:
+    branches: [release-assets]
+permissions:
+  contents: write
+jobs:
+  attach:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Upload signed APK
+        env: { GH_TOKEN: "${{ github.token }}", GH_REPO: "${{ github.repository }}" }
+        run: |
+          TAG=$(cat TAG)
+          gh release upload "$TAG" QA-Document-Control.apk --clobber
+          gh release edit "$TAG" --prerelease=false --latest --title "QA Document Control Android 1.0" --notes "QA-Document-Control.apk is signed (v1/v2/v3, RSA-4096, cert SHA-256 e1566867b47e5ce7649aaba6a389a63fb731502601ae9eed649a0957674e5ad8) — install this one. The -unsigned APK is the raw CI build."
