@@ -90,7 +90,11 @@
       header.nav .seg a:focus-visible { outline: 2px solid var(--x-edge); outline-offset: -2px; }
       .foot nav a[data-x-on] { color: var(--x-accent); font-weight: var(--weight-medium); }
       body:not(.x-r-admin) a[data-for="users"], body:not(.x-r-admin) a[data-for="access"],
-      body:not(.x-r-admin):not(.x-r-editor) a[data-for="audit"] { display: none !important; }
+      body:not(.x-r-admin):not(.x-r-editor) a[data-for="audit"],
+      body:not(.x-r-admin) header.nav .seg a[data-for="users"], body:not(.x-r-admin) header.nav .seg a[data-for="access"],
+      body:not(.x-r-admin):not(.x-r-editor) header.nav .seg a[data-for="audit"],
+      body:not(.x-r-admin) .foot nav a[data-for="users"], body:not(.x-r-admin) .foot nav a[data-for="access"],
+      body:not(.x-r-admin):not(.x-r-editor) .foot nav a[data-for="audit"] { display: none !important; }
       @media (max-width: 760px) { header.nav { justify-self: stretch; } header.nav .seg { flex: 1 1 auto; scroll-snap-type: x proximity; } header.nav .seg a { scroll-snap-align: start; } }
       .x-sh { display: flex; align-items: flex-start; gap: 14px; }
       .x-sh__ic { display: grid; place-items: center; flex: none; width: 48px; height: 48px; border-radius: var(--r-s); background: var(--x-brand); color: #fff; box-shadow: inset 0 -3px 0 var(--x-blue); }
@@ -396,6 +400,38 @@
       .x-lock__acts[hidden] { display: none; }
       .x-out { margin-left: 8px; background: none; border: 1px solid #8FC1FF66; color: #D6E2F7; border-radius: 999px; padding: 1px 10px; font: var(--type-caption); cursor: pointer; }
       .x-out:hover { background: #ffffff1a; }
+
+      /* v7 retention + archive */
+      .x-rt { --c: var(--x-s-ns); display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px 4px 8px; border-radius: var(--r-pill); font: var(--type-tag); white-space: nowrap;
+        background: color-mix(in srgb, var(--c) 14%, transparent); color: color-mix(in srgb, var(--c) 62%, var(--text-primary)); border: 0; }
+      .x-rt::before { content: ""; width: 7px; height: 7px; border-radius: 50%; flex: none; background: var(--c); }
+      .x-rt[data-r="active"] { --c: var(--x-blue); }
+      .x-rt[data-r="archived"] { --c: light-dark(#0A2463, #8FB4F0); }
+      .x-rt[data-r="review"] { --c: var(--x-s-ip); }
+      .x-rt[data-r="eligible"] { --c: var(--x-s-done); }
+      .x-rt[data-r="missing"] { --c: var(--x-s-od); }
+      button.x-rt { cursor: pointer; min-height: 32px; }
+      button.x-rt[aria-pressed="true"] { box-shadow: inset 0 0 0 2px var(--c); }
+      .x-rt b { font-variant-numeric: tabular-nums; }
+      .x-rtchips { display: flex; flex-wrap: wrap; gap: 8px; margin: 4px 0 10px; }
+      .x-quote { margin: 0; padding: 12px 16px; border-left: 4px solid var(--x-blue); border-radius: 0 var(--r-s) var(--r-s) 0; background: color-mix(in srgb, var(--x-brand) 6%, transparent); font: var(--type-small); }
+      .x-quote q { display: block; font-style: italic; color: light-dark(var(--x-ink), var(--text-primary)); }
+      .x-quote cite { display: block; margin-top: 6px; font-style: normal; font: var(--type-caption); color: var(--text-secondary); }
+      .x-quotes { display: grid; gap: 10px; }
+      .x-rtstat { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 10px; }
+      .x-rtstat > div { padding: 12px 14px; border-radius: var(--r-s); background: color-mix(in srgb, var(--x-brand) 6%, transparent); border: 1px solid color-mix(in srgb, var(--x-brand) 14%, transparent); }
+      .x-rtstat b { display: block; font: var(--type-label); color: var(--x-head); }
+      .x-rtstat span { font: var(--type-small); color: var(--text-secondary); }
+      .x-rtable td, .x-rtable th { vertical-align: middle; }
+      @media (min-width: 600px) { .x-rtable table { min-width: 980px; } }
+      .x-rtable thead th { white-space: nowrap; }
+      .x-arch-note { padding: 10px 14px; border-radius: var(--r-s); background: color-mix(in srgb, var(--x-brand) 10%, transparent); border: 1px solid color-mix(in srgb, var(--x-brand) 30%, transparent); font: var(--type-small); }
+      .x-arch-note[hidden], .x-unarch[hidden] { display: none; }
+      .x-unarch { display: flex; flex-wrap: wrap; gap: 8px; align-items: end; }
+      .x-rtcalc { font: var(--type-small); color: var(--text-secondary); }
+      .x-rtcalc b { color: var(--x-head); }
+      .x-mini--arch { --c: light-dark(#0A2463, #8FB4F0); }
+      .x-r-viewer .x-adminonly, .x-r-editor .x-adminonly, .x-r-admin .x-nonadmin { display: none !important; }
     </style>
   </head>
   <body class="x-locked">
@@ -627,6 +663,77 @@
           </div>
         </section>
 
+        <section class="section" id="archive" data-nav="Archive" hidden>
+          <div class="x-sh">
+            <span class="x-sh__ic" aria-hidden="true"><svg class="x-ic" viewBox="0 0 24 24"><path d="M3 4h18v4H3zM5 8v12h14V8M10 12h4"/></svg></span>
+            <div class="head">
+              <h2 tabindex="-1">Archive</h2>
+              <p class="head__sub">Records whose expiry / best-before date has passed. They are read-only for everyone, and stay searchable, viewable and downloadable until they can be disposed of.</p>
+            </div>
+          </div>
+          <div class="x-panel">
+            <div class="x-tools" role="search">
+              <input class="x-input x-search" id="x-arq" type="search" aria-label="Search the archive" placeholder="Search codes, records, batch / lot codes, files…" />
+            </div>
+            <div class="x-bar-row"><p class="x-count" id="x-ar-count"></p></div>
+            <div class="table-wrap x-rtable">
+              <table>
+                <thead><tr><th scope="col">Code</th><th scope="col">Record</th><th scope="col">Batch / lot</th><th scope="col">Expiry / best-before</th><th scope="col">Retain until</th><th scope="col">Retention</th><th scope="col">Files</th><th scope="col">Actions</th></tr></thead>
+                <tbody id="x-ar-rows"></tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+
+        <section class="section" id="retention" data-nav="Retention" hidden>
+          <div class="x-sh">
+            <span class="x-sh__ic" aria-hidden="true"><svg class="x-ic" viewBox="0 0 24 24"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 2M9 2h6"/></svg></span>
+            <div class="head">
+              <h2 tabindex="-1">Retention schedule</h2>
+              <p class="head__sub">How long each record must be kept, soonest first. A record can only be deleted, by an Admin, after its retain-until date.</p>
+            </div>
+          </div>
+          <div class="x-stack">
+            <div class="x-panel x-quotes">
+              <blockquote class="x-quote"><q>Records pertaining to food and food product shall be maintained for at least 1 year after the expiration date or best before date of the food or food product.</q><cite>Regulation 7(4), NAFDAC GMP for Food and Food Products Regulations, 2025 (published version marked 'closed for comments')</cite></blockquote>
+              <p class="fineprint">Retain until = expiry or best-before date + 1 year. With no expiry date: date of sale / dispatch + 2 years (NAFDAC cGMP Guidelines for Food, FSAN-GDL-006-03, effective 13/10/2025, s.33.0(i)). With neither date the record shows “Missing date” and cannot be deleted.</p>
+            </div>
+            <div class="x-panel x-backup">
+              <p class="x-panel__h"><svg class="x-ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l8 3v6c0 4.5-3.4 8.3-8 9-4.6-.7-8-4.5-8-9V6z"/><path d="M8.5 12l2.5 2.5 4.5-5"/></svg>Validation &amp; backup</p>
+              <div class="x-rtstat">
+                <div><b>Last system validation</b><span id="x-rt-val">—</span></div>
+                <div><b>Last backup export</b><span id="x-rt-bak">—</span></div>
+              </div>
+              <div class="x-quotes">
+                <blockquote class="x-quote"><q>Data may be stored by means of electronic, photographic or other data processing systems, which shall first be validated, to ensure that the data will be appropriately be stored during the anticipated period of storage.</q><cite>Regulation 7(6), NAFDAC GMP for Food and Food Products Regulations, 2025 (published version marked 'closed for comments')</cite></blockquote>
+                <blockquote class="x-quote"><q>The electronically stored data shall be protected by methods such as duplication or back up and transfer onto another storage system, against loss or damage of data and audit trails shall be maintained.</q><cite>Regulation 7(8), NAFDAC GMP for Food and Food Products Regulations, 2025 (published version marked 'closed for comments')</cite></blockquote>
+              </div>
+              <div class="x-adminonly">
+                <p class="x-pack-p">Export backup downloads one .zip: a CSV of every record (with batch, expiry, sale and retain-until dates), a CSV of the stored-file list, and every stored file in folders by document code. Keep it on another storage system (company drive or external disk). Each export is written to the access log.</p>
+                <div class="links">
+                  <button class="x-primary" type="button" id="x-bk"><svg class="x-ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12M7 10l5 5 5-5M4 21h16"/></svg>Export backup (.zip)</button>
+                  <button class="btn" type="button" id="x-bk-csv">Records CSV only</button>
+                </div>
+                <div class="x-xfer" id="x-bk-xfer" aria-live="polite"></div>
+              </div>
+              <p class="fineprint x-nonadmin">Only Admins can export a backup.</p>
+            </div>
+            <div class="x-panel">
+              <div class="x-rtchips" id="x-rt-chips" role="group" aria-label="Filter by retention status"></div>
+              <div class="x-tools" role="search">
+                <input class="x-input x-search" id="x-rtq" type="search" aria-label="Search the retention schedule" placeholder="Search codes, records, batch / lot codes…" />
+              </div>
+              <div class="x-bar-row"><p class="x-count" id="x-rt-count"></p></div>
+              <div class="table-wrap x-rtable">
+                <table>
+                  <thead><tr><th scope="col">Code</th><th scope="col">Record</th><th scope="col">Batch / lot</th><th scope="col">Expiry / best-before</th><th scope="col">Date of sale</th><th scope="col">Retain until</th><th scope="col">Status</th></tr></thead>
+                  <tbody id="x-rt-rows"></tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+        </section>
+
         <section class="section" id="audit" data-nav="Audit Day Folder" hidden>
           <div class="x-sh">
             <span class="x-sh__ic" aria-hidden="true"><svg class="x-ic" viewBox="0 0 24 24"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><path d="M9 13.5l2 2 4-4"/></svg></span>
@@ -764,6 +871,25 @@
             <select class="x-input" id="x-m-status"></select>
           </label>
         </div>
+        <p class="x-arch-note" id="x-m-arch" role="status" hidden></p>
+        <div class="x-grid2">
+          <label class="x-field">Batch / lot code (optional)
+            <input class="x-input" id="x-m-batch" type="text" maxlength="80" autocomplete="off" spellcheck="false" />
+          </label>
+          <label class="x-field">Expiry or best-before date
+            <input class="x-input" id="x-m-exp" type="date" />
+          </label>
+          <label class="x-field">Date of sale / dispatch (optional)
+            <input class="x-input" id="x-m-sale" type="date" />
+          </label>
+          <div class="x-field"><span>Retain until</span><p class="x-rtcalc" id="x-m-rt" aria-live="polite">—</p></div>
+        </div>
+        <div class="x-unarch x-adminonly" id="x-m-unarch" hidden>
+          <label class="x-field">Correct expiry date (Admin: un-archive)
+            <input class="x-input x-unarch-in" id="x-m-unexp" type="date" />
+          </label>
+          <button class="btn" type="button" id="x-m-unbtn">Un-archive</button>
+        </div>
         <label class="x-field">Completion: <span id="x-m-pct-out">0%</span>
           <input class="x-range" id="x-m-pct" type="range" min="0" max="100" step="5" value="0" />
         </label>
@@ -844,7 +970,8 @@
     <script src="hark-charts.js"></script>
     <script src="supabase.js"></script>
     <script src="config.js"></script>
-    <script src="qa-backend.js"></script>
+    <script src="qa-backend.js?v=7"></script>
+    <script src="fflate.js?v=7"></script>
     <script>
 (function () {
   "use strict";
@@ -939,7 +1066,23 @@
   function fmtLong(s) { return parse(s).toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short", year: "numeric" }); }
   function esc(s) { return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]; }); }
   function uid(p) { state.seq = (state.seq || 0) + 1; return p + state.seq + "-" + Date.now().toString(36); }
-  function isLate(d) { return !!d.due && d.due < TODAY && d.pct < 100; }
+  function isLate(d) { return !!d.due && d.due < TODAY && !isArchived(d) && d.pct < 100; }
+  /* ---------- retention (NAFDAC GMP for Food Regs 2025, reg 7(4)); the database enforces the same rules ---------- */
+  function rtToday() { return (window.QA && QA.today) ? QA.today() : TODAY; }
+  function addYears(s, n) { var p = String(s).split("-"), y = +p[0] + n, m = +p[1], dd = Math.min(+p[2], new Date(y, m, 0).getDate()); return y + "-" + pad(m) + "-" + pad(dd); }
+  function retainOf(d) { return d.expiry ? addYears(d.expiry, 1) : d.sale ? addYears(d.sale, 2) : ""; }
+  function isArchived(d) { return !!(d && d.expiry && rtToday() > d.expiry); }
+  var RTS = [["active", "Active"], ["archived", "Archived"], ["review", "Due for review"], ["eligible", "Eligible for disposal"], ["missing", "Missing date"]];
+  var RTNAME = {}; RTS.forEach(function (r) { RTNAME[r[0]] = r[1]; });
+  function rtStatus(d) {
+    var r = retainOf(d), t = rtToday();
+    if (!r) return "missing";
+    if (t > r) return "eligible";
+    if (r <= addDays(t, 30)) return "review";
+    if (isArchived(d)) return "archived";
+    return "active";
+  }
+  function rtChip(d) { var k = rtStatus(d); return '<span class="x-rt" data-r="' + k + '"' + (k === "archived" ? ' title="Expired, retaining"' : "") + ">" + RTNAME[k] + (k === "archived" ? " · retaining" : "") + "</span>"; }
   /* ---------- automation: cycles, auto status, due filters ---------- */
   var CYCLE = { Daily: [0, 1], Weekly: [0, 7], Monthly: [1, 0], Quarterly: [3, 0], Annual: [12, 0] };
   function advance(s, freq) {
@@ -959,7 +1102,7 @@
   function dshort(s) { return parse(s).toLocaleDateString("en-GB", { day: "numeric", month: "short" }); }
   /* A recurring document at 100% archives its cycle into history and resets for the next one. */
   function rollover(d) {
-    if (d.pct < 100 || !CYCLE[d.freq]) return false;
+    if (d.pct < 100 || !CYCLE[d.freq] || isArchived(d)) return false;
     var cycle = d.due || TODAY, next = advance(cycle, d.freq);
     d.history = (d.history || []).concat([{ cycle: cycle, done: TODAY, by: ME.label, files: d.files }]);
     d.files = []; d.pct = 0; d.status = "Not started"; d.due = next; d.updated = TODAY;
@@ -1036,7 +1179,11 @@
     Hark.app.run("save_state", { rev: Date.now(), state: snap.data }).then(function (r) {
       sv.busy = false;
       if (r && r.outcome === "saved") { sv.last = body; setSave(okText, "ok"); }
-      else { setSave("Not saved" + (r && r.refusal ? " – " + r.refusal : ""), "off", (r && r.refusal) || ""); sv.last = body; }
+      else {
+        setSave("Not saved" + (r && r.refusal ? " – " + r.refusal : ""), "off", (r && r.refusal) || ""); sv.last = body;
+        if (r && r.resync) { tell("Not saved", r.refusal || "Not allowed."); resync(); }
+        else if (r && /archived/i.test(r.refusal || "")) resync();
+      }
       if (sv.again) { sv.again = false; pushSave(); }
     }, function (e) {
       sv.busy = false; sv.again = false;
@@ -1075,7 +1222,8 @@
       var doc = { id: x.id ? String(x.id) : "r" + i + "-" + Date.now().toString(36), code: String(x.code || "").trim().toUpperCase().slice(0, 20), name: String(x.name), cat: home(x.cat),
         freq: FREQ.indexOf(x.freq) >= 0 ? x.freq : "One-off", owner: String(x.owner || ""), due: isDate(x.due) ? x.due : "",
         status: STATUS.indexOf(x.status) >= 0 ? x.status : "Not started", pct: pct, prio: PRIO.indexOf(x.prio) >= 0 ? x.prio : "Normal",
-        notes: String(x.notes || ""), updated: x.updated || "", files: [] };
+        notes: String(x.notes || ""), updated: x.updated || "", files: [],
+        batch: String(x.batch || "").slice(0, 80), expiry: isDate(x.expiry) ? x.expiry : "", sale: isDate(x.sale) ? x.sale : "", retain: isDate(x.retain) ? x.retain : "" };
       /* A file is a reference to secure storage; a backup from before storage may still carry the file itself (data), which is uploaded on restore. */
       function files(arr) {
         return (Array.isArray(arr) ? arr : []).filter(function (f) { return f && f.name && (f.id || (typeof f.data === "string" && f.data.indexOf("data:") === 0)); }).map(function (f) {
@@ -1269,14 +1417,17 @@
 
   /* In-page confirmation, in place of window.confirm. */
   var askDlg = $("x-ask"), askDone = null;
-  function ask(title, msg, okText) {
+  function ask(title, msg, okText, info) {
     return new Promise(function (res) {
       $("x-ask-h").textContent = title; $("x-ask-msg").textContent = msg; $("x-ask-ok").textContent = okText || "Delete";
+      $("x-ask-ok").style.display = info ? "none" : ""; $("x-ask-no").textContent = info ? "OK" : "Cancel";
       askDone = res;
       if (askDlg.showModal) askDlg.showModal(); else askDlg.setAttribute("open", "");
       $("x-ask-no").focus();
     });
   }
+  /* Information only (one OK button). */
+  function tell(title, msg) { if (askDone) return Promise.resolve(false); return ask(title, msg, "", true); }
   function askEnd(v) {
     var r = askDone; askDone = null;
     if (askDlg.close) { if (askDlg.open) askDlg.close(); } else askDlg.removeAttribute("open");
@@ -1289,6 +1440,13 @@
   /* Admin: permanently deletes a stored file (the server checks the role and logs it). */
   function deleteStored(id) {
     var m = FM[id] || { name: "this file" };
+    return APP.run("check_file_delete", { id: id }).then(function (r) {
+      if (r && r.outcome === "saved" && r.reason) { tell("Retention lock – can't delete yet", r.reason); return false; }
+      if (r && r.outcome === "refused") { tell("Can't delete", r.refusal || "Not allowed."); return false; }
+      return deleteStoredAsk(id, m);
+    }, function (e) { tell("Can't delete", errOf(e)); return false; });
+  }
+  function deleteStoredAsk(id, m) {
     return ask("Delete file?", "Permanently delete “" + m.name + "” from secure storage? This can't be undone.", "Delete file").then(function (yes) {
       if (!yes || !APP) return false;
       var x = xfer(m.name, "del"); x.msg = "Deleting…"; drawXfer();
@@ -1387,6 +1545,8 @@
     renderTable();
     renderLog();
     renderAudit();
+    renderArchive();
+    renderRetention();
     renderCharts(counts);
     persist();
   }
@@ -1535,13 +1695,14 @@
   function row(d) {
     var late = isLate(d), overdueBy = late ? days(d.due, TODAY) : 0, c = catBy(d.cat);
     var files = d.files.map(fileItem).join("");
-    var inA = staged(d.id);
+    var inA = staged(d.id), arch = isArchived(d);
     return '<tr' + (late ? ' class="x-late"' : "") + ' data-id="' + esc(d.id) + '">' +
       td("Select", '<input class="x-sel" type="checkbox" data-sel' + (sel[d.id] ? " checked" : "") + ' aria-label="Select ' + esc(d.name) + '" />') +
       td("Code", codeBtn(d)) +
       '<th scope="row">' + esc(d.name) + (d.notes ? "<small>" + esc(d.notes) + "</small>" : "") +
         (late ? '<span class="x-od">Overdue · ' + plural(overdueBy, "day") + "</span>" : "") +
-        (inA ? ' <span class="x-mini x-mini--audit">In Audit Folder</span>' : "") + "</th>" +
+        (inA ? ' <span class="x-mini x-mini--audit">In Audit Folder</span>' : "") +
+        (arch ? ' <span class="x-mini x-mini--arch">Archived · read-only</span>' : "") + "</th>" +
       td("Category", '<span class="x-catlabel" style="' + cstyle(d.cat) + '" title="' + esc(d.cat) + '"><i></i>' + esc(c ? c.short : d.cat) + "</span>") +
       td("Priority", prPill(d.prio)) +
       td("Frequency", esc(d.freq)) +
@@ -1549,11 +1710,11 @@
       td("Due date", '<span class="x-nowrap">' + fmt(d.due) + "</span>") +
       td("Status", stPill(d.status)) +
       td("Completion", comp(d)) +
-      td("File", '<div class="x-files">' + files + '<button type="button" class="btn" data-act="attach" aria-label="Attach file to ' + esc(d.name) + '">' + (d.files.length ? "+ Attach" : "Attach") + "</button></div>") +
+      td("File", '<div class="x-files">' + files + (arch ? "" : '<button type="button" class="btn" data-act="attach" aria-label="Attach file to ' + esc(d.name) + '">' + (d.files.length ? "+ Attach" : "Attach") + "</button>") + "</div>") +
       td("Last updated", '<span class="x-nowrap">' + fmt(d.updated) + "</span>", "muted") +
-      td("Actions", '<div class="x-acts"><button type="button" class="btn" data-act="edit" aria-label="Edit ' + esc(d.name) + '">Edit</button>' +
+      td("Actions", '<div class="x-acts"><button type="button" class="btn" data-act="edit" aria-label="' + (arch ? "Open " : "Edit ") + esc(d.name) + '">' + (arch ? "Open" : "Edit") + "</button>" +
         (inA ? "" : '<button type="button" class="btn" data-act="audit" aria-label="Add ' + esc(d.name) + ' to Audit Folder">Add to Audit Folder</button>') +
-        (d.pct < 100 || d.status !== "Completed" ? '<button type="button" class="btn" data-act="done" aria-label="Mark ' + esc(d.name) + ' complete">Mark complete</button>' : "") +
+        (!arch && (d.pct < 100 || d.status !== "Completed") ? '<button type="button" class="btn" data-act="done" aria-label="Mark ' + esc(d.name) + ' complete">Mark complete</button>' : "") +
         '<button type="button" class="btn" data-act="del" aria-label="Delete ' + esc(d.name) + '">Delete</button></div>') +
       "</tr>";
   }
@@ -1577,6 +1738,7 @@
   /* ---------- actions ---------- */
   function label(d) { return d.code + " " + d.name; }
   function setPct(d, pct, status) {
+    if (isArchived(d)) { tell("Archived record", label(d) + " is archived (expired " + fmt(d.expiry) + ") and is read-only."); return; }
     var before = d.pct, sBefore = d.status;
     status = autoStatus(pct, status);
     d.pct = pct;
@@ -1586,9 +1748,9 @@
     if (before !== pct) log(label(d) + " set to " + pct + "%");
     if (sBefore !== status) log(label(d) + " status changed to " + status);
   }
-  function attachTo(d, files) { if (canEdit()) uploadMany(files, d, ""); }
+  function attachTo(d, files) { if (canEdit() && !isArchived(d)) uploadMany(files, d, ""); }
   /* ---------- Screens: one nav tab shows one screen, kept in the URL hash ---------- */
-  var SCREENS = ["overview", "register", "categories", "activity", "pack", "audit", "users", "access"], screen = "";
+  var SCREENS = ["overview", "register", "categories", "activity", "pack", "archive", "retention", "audit", "users", "access"], screen = "";
   function rolesKnown() { var c = document.body.classList; return c.contains("x-r-admin") || c.contains("x-r-editor") || c.contains("x-r-viewer"); }
   function allowed(id) {
     var c = document.body.classList;
@@ -1649,7 +1811,13 @@
     else if (act === "del") {
       if (!isAdmin()) return;
       var nf = d.files.length + (d.history || []).reduce(function (a, h) { return a + (h.files || []).length; }, 0);
-      ask("Delete document?", "Delete “" + label(d) + "”" + (nf ? " and its " + plural(nf, "stored file") : "") + "? This can't be undone.", "Delete document").then(function (yes) {
+      b.disabled = true;
+      APP.run("check_delete", { id: d.id }).then(function (r) {
+        b.disabled = false;
+        if (!r || r.outcome !== "saved") { tell("Can't delete", (r && r.refusal) || "Not allowed."); return false; }
+        if (r.reason) { tell("Retention lock – can't delete yet", r.reason); return false; }
+        return ask("Delete document?", "Delete “" + label(d) + "”" + (nf ? " and its " + plural(nf, "stored file") : "") + "? Its retention period ended " + fmt(retainOf(d)) + ". This can't be undone.", "Delete document");
+      }, function (e) { b.disabled = false; tell("Can't delete", errOf(e)); return false; }).then(function (yes) {
         if (!yes || !state || state.docs.indexOf(d) < 0) return;
         state.docs.splice(state.docs.indexOf(d), 1);
         delete sel[d.id];
@@ -1746,12 +1914,45 @@
     $("x-m-pct").value = d ? d.pct : 0;
     $("x-m-pct-out").textContent = (d ? d.pct : 0) + "%";
     $("x-m-notes").value = d ? d.notes : "";
+    $("x-m-batch").value = d ? d.batch || "" : "";
+    $("x-m-exp").value = d ? d.expiry || "" : "";
+    $("x-m-sale").value = d ? d.sale || "" : "";
+    var arch = isArchived(d), ro = !canEdit() || arch;
+    [].forEach.call(document.querySelectorAll("#x-form .x-input, #x-form .x-range"), function (n) { if (!n.classList.contains("x-unarch-in")) n.disabled = ro; });
+    $("x-m-save").style.display = ro ? "none" : "";
+    $("x-m-cancel").textContent = ro ? "Close" : "Cancel";
+    $("x-m-upload").style.display = arch ? "none" : "";
+    $("x-m-arch").hidden = !arch;
+    $("x-m-arch").textContent = arch ? "Archived: expired " + fmt(d.expiry) + ". This record is read-only for everyone; its files can still be viewed and downloaded. Retain until " + fmt(retainOf(d)) + " (NAFDAC GMP for Food Regulations 2025, reg 7(4))." : "";
+    $("x-m-unarch").hidden = !(arch && isAdmin());
+    $("x-m-unexp").value = ""; $("x-m-unexp").min = rtToday();
+    if (arch) $("x-m-title").textContent = d.code + " · Archived";
+    rtCalc();
     $("x-m-upload").value = "";
     $("x-m-err").textContent = "";
     renderModalFiles();
     if (modal.showModal) modal.showModal(); else modal.setAttribute("open", "");
-    $("x-m-name").focus();
+    if (ro) $("x-m-cancel").focus(); else $("x-m-name").focus();
   }
+  function rtCalc() {
+    var t = { expiry: $("x-m-exp").value, sale: $("x-m-sale").value }, r = retainOf(t);
+    $("x-m-rt").xFill = r ? "<b>" + fmt(r) + "</b> · " + (t.expiry ? "expiry + 1 year (reg 7(4))" : "date of sale + 2 years (no expiry date)") + (rtToday() > (t.expiry || "9999") ? " · will be archived (expired)" : "")
+      : "<b>Retention date needed</b> · add the expiry / best-before date, or the date of sale";
+  }
+  $("x-m-exp").addEventListener("input", rtCalc);
+  $("x-m-sale").addEventListener("input", rtCalc);
+  $("x-m-unbtn").addEventListener("click", function () {
+    var d = editingId ? byId(editingId) : null, v = $("x-m-unexp").value, btn = this, err = $("x-m-err");
+    if (!d || !isAdmin()) return;
+    if (!isDate(v) || v < rtToday()) { err.textContent = "Enter the corrected expiry / best-before date (today or later)."; return; }
+    btn.disabled = true; err.textContent = "";
+    APP.run("unarchive", { id: d.id, expiry: v }).then(function (r) {
+      btn.disabled = false;
+      if (!r || r.outcome !== "saved") { err.textContent = (r && r.refusal) || "Not allowed."; return; }
+      closeModal();
+      if (r.data) applyData(r.data);
+    }, function (e) { btn.disabled = false; err.textContent = errOf(e); });
+  });
   function closeModal() { if (modal.close) modal.close(); else modal.removeAttribute("open"); }
   function renderModalFiles() {
     var stored = modalFiles.map(function (f) {
@@ -1800,7 +2001,7 @@
   $("x-m-cancel").addEventListener("click", closeModal);
   $("x-form").addEventListener("submit", function (e) {
     e.preventDefault();
-    if (!canEdit()) { closeModal(); return; }
+    if (!canEdit() || (editingId && isArchived(byId(editingId)))) { closeModal(); return; }
     var err = $("x-m-err");
     var name = $("x-m-name").value.trim();
     var cat = $("x-m-cat").value;
@@ -1816,18 +2017,25 @@
     if (state.docs.some(function (x) { return x.code === code && x.id !== editingId; })) { err.textContent = "Code " + code + " is already used. Pick another."; $("x-m-code").focus(); return; }
     if (newCat) { state.cats.push(newCat); log("Category added: " + newCat.code + " · " + cat); }
     var pct = +$("x-m-pct").value, status = autoStatus(pct, $("x-m-status").value);
-    var fields = { code: code, name: name, cat: cat, prio: $("x-m-prio").value, freq: $("x-m-freq").value, owner: $("x-m-owner").value.trim(), due: $("x-m-due").value, notes: $("x-m-notes").value.trim() };
+    var exp = $("x-m-exp").value, sale = $("x-m-sale").value;
+    if (exp && !isDate(exp)) { err.textContent = "Enter the expiry / best-before date as a full date."; $("x-m-exp").focus(); return; }
+    if (sale && !isDate(sale)) { err.textContent = "Enter the date of sale as a full date."; $("x-m-sale").focus(); return; }
+    if (sale && sale > rtToday()) { err.textContent = "The date of sale can't be in the future."; $("x-m-sale").focus(); return; }
+    var fields = { code: code, name: name, cat: cat, prio: $("x-m-prio").value, freq: $("x-m-freq").value, owner: $("x-m-owner").value.trim(), due: $("x-m-due").value, notes: $("x-m-notes").value.trim(),
+      batch: $("x-m-batch").value.trim().slice(0, 80), expiry: exp, sale: sale };
     var d = editingId ? byId(editingId) : null;
     if (!d) {
       d = { id: uid("d"), pct: 0, status: "Not started", files: [], history: [], updated: TODAY };
       for (var k in fields) d[k] = fields[k];
+      d.retain = retainOf(d);
       d.pct = pct; d.status = status;
       state.docs.push(d);
       log(label(d) + " added to " + cat + " at " + pct + "%");
     } else {
-      var changed = ["code", "name", "cat", "prio", "freq", "owner", "due", "notes"].some(function (k) { return d[k] !== fields[k]; });
+      var changed = ["code", "name", "cat", "prio", "freq", "owner", "due", "notes", "batch", "expiry", "sale"].some(function (k) { return (d[k] || "") !== fields[k]; });
       var oldLabel = label(d);
       for (var k2 in fields) d[k2] = fields[k2];
+      d.retain = retainOf(d);
       if (changed) { d.updated = TODAY; log(oldLabel === label(d) ? label(d) + " details edited" : oldLabel + " renamed to " + label(d)); }
     }
     /* New files upload after the save; if this save completes a cycle, they are filed with that completed cycle. */
@@ -1991,6 +2199,121 @@
   document.addEventListener("DOMContentLoaded", badge);
   window.addEventListener("load", badge);
 
+  /* ---------- archive + retention screens ---------- */
+  var RT = null, rtView = { q: "", st: "" }, arView = { q: "" };
+  function hay(d) { return (d.code + " " + d.name + " " + (d.batch || "") + " " + d.cat + " " + d.owner + " " + d.notes + " " + d.files.concat.apply(d.files, (d.history || []).map(function (h) { return h.files || []; })).map(function (f) { return f.name; }).join(" ")).toLowerCase(); }
+  function renderArchive() {
+    var q = arView.q.trim().toLowerCase();
+    var all = state.docs.filter(isArchived), list = all.filter(function (d) { return !q || hay(d).indexOf(q) >= 0; })
+      .sort(function (a, b) { return a.expiry < b.expiry ? 1 : a.expiry > b.expiry ? -1 : a.code.localeCompare(b.code, undefined, { numeric: true }); });
+    $("x-ar-count").textContent = all.length ? "Showing " + list.length + " of " + plural(all.length, "archived record") : "";
+    $("x-ar-rows").xFill = list.map(function (d) {
+      var files = d.files.concat.apply(d.files, (d.history || []).map(function (h) { return h.files || []; }));
+      return '<tr data-id="' + esc(d.id) + '">' + td("Code", codeBtn(d)) + '<th scope="row">' + esc(d.name) + "<small>" + esc(d.cat) + "</small></th>" +
+        td("Batch / lot", esc(d.batch || "—")) + td("Expiry / best-before", '<span class="x-nowrap">' + fmt(d.expiry) + "</span>") +
+        td("Retain until", '<span class="x-nowrap">' + fmt(retainOf(d)) + "</span>") + td("Retention", rtChip(d)) +
+        td("Files", '<div class="x-files">' + (files.length ? files.map(fileItem).join("") : '<span class="muted">No files</span>') + "</div>") +
+        td("Actions", '<div class="x-acts"><button type="button" class="btn" data-edit="' + esc(d.id) + '">Open</button></div>') + "</tr>";
+    }).join("") || '<tr><td colspan="8" class="x-empty">' + (all.length ? "No archived records match this search." : "No archived records yet. A record moves here the day after its expiry / best-before date.") + "</td></tr>";
+    var n = all.length;
+    [].forEach.call(document.querySelectorAll('a[data-for="archive"]'), function (a) { a.setAttribute("aria-label", "Archive, " + plural(n, "record")); });
+  }
+  function rtWhen(x) { return x && x.t ? stamp(x.t) + (x.who ? " · " + x.who : "") + (x.detail ? " · " + x.detail : "") : "None recorded yet"; }
+  function renderRetention() {
+    if (!state) return;
+    var counts = {}; RTS.forEach(function (r) { counts[r[0]] = 0; });
+    state.docs.forEach(function (d) { counts[rtStatus(d)]++; });
+    $("x-rt-chips").xFill = '<button type="button" class="x-rt" data-rtf="" aria-pressed="' + (!rtView.st) + '">All <b>' + state.docs.length + "</b></button>" + RTS.map(function (r) {
+      return '<button type="button" class="x-rt" data-r="' + r[0] + '" data-rtf="' + r[0] + '" aria-pressed="' + (rtView.st === r[0]) + '">' + r[1] + " <b>" + counts[r[0]] + "</b></button>";
+    }).join("");
+    var q = rtView.q.trim().toLowerCase();
+    var list = state.docs.filter(function (d) { return (!rtView.st || rtStatus(d) === rtView.st) && (!q || hay(d).indexOf(q) >= 0); })
+      .sort(function (a, b) { var x = retainOf(a) || "9999", y = retainOf(b) || "9999"; return x < y ? -1 : x > y ? 1 : a.code.localeCompare(b.code, undefined, { numeric: true }); });
+    var shown = list.slice(0, 300);
+    $("x-rt-count").textContent = "Showing " + shown.length + " of " + plural(state.docs.length, "record") + (list.length > shown.length ? " (first 300)" : "") + " · soonest retain-until first";
+    $("x-rt-rows").xFill = shown.map(function (d) {
+      var r = retainOf(d), left = r ? days(rtToday(), r) : null;
+      return "<tr>" + td("Code", codeBtn(d)) + '<th scope="row">' + esc(d.name) + "<small>" + esc(d.cat) + "</small></th>" + td("Batch / lot", esc(d.batch || "—")) +
+        td("Expiry / best-before", '<span class="x-nowrap">' + fmt(d.expiry) + "</span>") + td("Date of sale", '<span class="x-nowrap">' + fmt(d.sale) + "</span>") +
+        td("Retain until", '<span class="x-nowrap">' + (r ? fmt(r) + (left >= 0 ? " · " + plural(left, "day") + " left" : "") : "Retention date needed") + "</span>") + td("Status", rtChip(d)) + "</tr>";
+    }).join("") || '<tr><td colspan="7" class="x-empty">No records match.</td></tr>';
+    $("x-rt-val").textContent = RT ? rtWhen(RT.validation) : "—";
+    $("x-rt-bak").textContent = RT ? rtWhen(RT.backup) : "—";
+  }
+  $("x-arq").addEventListener("input", function () { arView.q = this.value; renderArchive(); });
+  $("x-rtq").addEventListener("input", function () { rtView.q = this.value; renderRetention(); });
+  $("x-rt-chips").addEventListener("click", function (e) { var b = e.target.closest("[data-rtf]"); if (!b) return; rtView.st = b.getAttribute("data-rtf"); renderRetention(); });
+  function resync() { if (!APP) return; APP.load().then(function (r) { if (r && r.outcome === "saved") applyData(r.data); }, function () {}); }
+
+  /* ---------- Admin backup export: records CSV + file list + every stored file, zipped in the browser ---------- */
+  function recordsCsv(docs, hist) {
+    var head = ["id", "Document code", "Document / Form", "Category", "Priority", "Frequency", "Owner", "Due date", "Status", "Completion %", "Batch / lot", "Expiry / best-before", "Date of sale", "Retain until", "Retention status", "Archived", "Completed cycles", "Notes", "Last updated", "Updated by"];
+    var rows = docs.map(function (r) {
+      var d = { expiry: r.expiry_date || "", sale: r.sale_date || "" };
+      var cyc = (hist || []).filter(function (h) { return h.doc_id === r.id; }).map(function (h) { return h.cycle + " done " + h.done + (h.by ? " by " + h.by : ""); }).join("; ");
+      return [r.id, r.code, r.name, r.cat, r.prio, r.freq, r.owner, r.due, r.status, r.pct, r.batch_code || "", d.expiry, d.sale, r.retain_until || "", RTNAME[rtStatus(d)], isArchived(d) ? "Yes" : "No", cyc, r.notes, r.updated, r.updated_by];
+    });
+    return "\ufeff" + [head].concat(rows).map(function (r) { return r.map(csvCell).join(","); }).join("\r\n");
+  }
+  function bkMsg(text, st) { var x = $("x-bk-xfer"); var row = el("div", null, "x-xfer__row"); row.setAttribute("data-s", st || "run"); row.appendChild(el("span", text)); x.replaceChildren(row); }
+  function zipName(s) { return String(s || "file").replace(/[\u0000-\u001f\u007f/\\:*?"<>|]/g, "_").slice(0, 150); }
+  var bkBusy = false;
+  function exportBackup(csvOnly) {
+    if (!isAdmin() || bkBusy || !window.QA) return;
+    bkBusy = true; $("x-bk").disabled = $("x-bk-csv").disabled = true;
+    bkMsg("Preparing the backup…");
+    var stampDay = rtToday(), man;
+    QA.backupManifest().then(function (m) {
+      man = m;
+      var csv = recordsCsv(m.documents || [], m.history || []);
+      if (csvOnly) {
+        download("meats-r-us-qa-records-" + stampDay + ".csv", new Blob([csv], { type: "text/csv;charset=utf-8" }));
+        return APP.run("log_retention", { kind: "backup", detail: "Records CSV exported: " + plural((m.documents || []).length, "record") + " (no files)" }).then(function () { bkMsg("Records CSV downloaded ✓", "ok"); });
+      }
+      var files = m.files || [], total = files.reduce(function (a, f) { return a + (+f.size || 0); }, 0);
+      var go = total > 400 * 1048576 ? ask("Large backup", "The stored files total " + kb(total) + ". Building the zip needs about that much free memory on this device and uses that much of the free-plan download allowance. Continue?", "Continue") : Promise.resolve(true);
+      return go.then(function (yes) {
+        if (!yes) { bkMsg("Backup cancelled."); return; }
+        var enc = new TextEncoder(), out = {}, ok = 0, failed = [];
+        out["records-" + stampDay + ".csv"] = [enc.encode(csv), { level: 6 }];
+        var fhead = ["file id", "Document code", "Document id", "Cycle", "File name", "Size (bytes)", "Type", "Uploaded by", "Uploaded at", "Path in zip"];
+        var frows = [], used = {};
+        function pathFor(f) {
+          var p = "files/" + zipName(f.doc_code || f.doc_id || "unlinked") + "/" + (f.cycle ? "cycle-" + f.cycle : "current") + "/" + zipName(f.name);
+          var base = p, n = 2; while (used[p]) { p = base.replace(/(\.[^./]+)?$/, "-" + n++ + "$1"); } used[p] = 1; return p;
+        }
+        return files.reduce(function (pr, f, i) {
+          return pr.then(function () {
+            bkMsg("Downloading file " + (i + 1) + " of " + files.length + " · " + f.name);
+            return QA.fileUrl(f.id).then(function (u) { return fetch(u.url); }).then(function (res) {
+              if (!res.ok) throw new Error("HTTP " + res.status);
+              return res.arrayBuffer();
+            }).then(function (buf) {
+              var p = pathFor(f); out[p] = [new Uint8Array(buf), { level: 0 }]; ok++;
+              frows.push([f.id, f.doc_code, f.doc_id, f.cycle, f.name, f.size, f.type, f.uploaded_by, f.uploaded_at, p]);
+            }, function (e) { failed.push(f.name); frows.push([f.id, f.doc_code, f.doc_id, f.cycle, f.name, f.size, f.type, f.uploaded_by, f.uploaded_at, "NOT INCLUDED: " + ((e && e.message) || "download failed")]); });
+          });
+        }, Promise.resolve()).then(function () {
+          out["files-" + stampDay + ".csv"] = [enc.encode("\ufeff" + [fhead].concat(frows).map(function (r) { return r.map(csvCell).join(","); }).join("\r\n")), { level: 6 }];
+          out["README.txt"] = [enc.encode("Meats 'R' Us QA Document Control backup, " + stampDay + "\r\n" + (man.documents || []).length + " records, " + ok + " of " + files.length + " stored files.\r\n" +
+            "Keep this copy on a separate storage system (NAFDAC GMP for Food and Food Products Regulations, 2025, reg 7(8)).\r\n"), { level: 6 }];
+          bkMsg("Building the zip…");
+          var zip = window.fflate.zipSync(out);
+          download("meats-r-us-qa-backup-" + stampDay + ".zip", new Blob([zip], { type: "application/zip" }));
+          var detail = "Backup exported: " + plural((man.documents || []).length, "record") + ", " + ok + " of " + files.length + " stored files, zip " + kb(zip.length) + (failed.length ? " · missing: " + failed.slice(0, 5).join(", ") : "");
+          return APP.run("log_retention", { kind: "backup", detail: detail }).then(function () {
+            bkMsg(failed.length ? "Backup downloaded, but " + plural(failed.length, "file") + " could not be included – see files CSV in the zip." : "Backup downloaded ✓ · " + kb(zip.length), failed.length ? "err" : "ok");
+          });
+        });
+      });
+    }).catch(function (e) { bkMsg("Backup failed: " + errOf(e), "err"); }).then(function () {
+      bkBusy = false; $("x-bk").disabled = $("x-bk-csv").disabled = false;
+      APP.run("retention_status", {}).then(function (r) { if (r && r.retention) { RT = r.retention; renderRetention(); } }, function () {});
+    });
+  }
+  $("x-bk").addEventListener("click", function () { exportBackup(false); });
+  $("x-bk-csv").addEventListener("click", function () { exportBackup(true); });
+
   /* ---------- export, print, backup ---------- */
   function download(name, blob) {
     var url = URL.createObjectURL(blob), a = document.createElement("a");
@@ -2000,9 +2323,10 @@
   }
   function csvCell(v) { v = String(v == null ? "" : v); return /[",\n\r]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v; }
   $("x-csv").addEventListener("click", function () {
-    var head = ["Document code", "Document / Form", "Category", "Priority", "Frequency", "Owner", "Due date", "Status", "Completion %", "Overdue", "Files", "Last updated", "Notes"];
+    var head = ["Document code", "Document / Form", "Category", "Priority", "Frequency", "Owner", "Due date", "Status", "Completion %", "Overdue", "Files", "Last updated", "Notes", "Batch / lot", "Expiry / best-before", "Date of sale", "Retain until", "Retention status"];
     var rows = filtered().map(function (d) {
-      return [d.code, d.name, d.cat, d.prio, d.freq, d.owner, d.due, d.status, d.pct, isLate(d) ? "Yes" : "No", d.files.map(function (f) { return f.name; }).join("; "), d.updated, d.notes];
+      return [d.code, d.name, d.cat, d.prio, d.freq, d.owner, d.due, d.status, d.pct, isLate(d) ? "Yes" : "No", d.files.map(function (f) { return f.name; }).join("; "), d.updated, d.notes,
+        d.batch || "", d.expiry || "", d.sale || "", retainOf(d), RTNAME[rtStatus(d)]];
     });
     var csv = "\ufeff" + [head].concat(rows).map(function (r) { return r.map(csvCell).join(","); }).join("\r\n");
     download("meats-r-us-qa-register-" + TODAY + ".csv", new Blob([csv], { type: "text/csv;charset=utf-8" }));
@@ -2164,7 +2488,8 @@
       rq.appendChild(tr);
     });
     var al = $("x-al"); al.innerHTML = "";
-    var KIND = { open: "Signed in", view: "Viewed", download: "Downloaded", upload: "Uploaded", delete: "Deleted file", export: "Exported", access: "Access change" };
+    var KIND = { open: "Signed in", view: "Viewed", download: "Downloaded", upload: "Uploaded", delete: "Deleted", "delete-blocked": "Delete blocked", export: "Exported", access: "Access change",
+      backup: "Backup", validation: "Validation", unarchive: "Un-archived" };
     adm.log.forEach(function (l) {
       var tr = el("tr"), h = el("th", stamp(l.t)); h.scope = "row"; tr.appendChild(h);
       var u = cell(tr, l.who, "User"); if (l.role) u.appendChild(el("small", " · " + (ROLE_NAME[l.role] || l.role), "muted"));
@@ -2192,7 +2517,8 @@
       if (Array.isArray(data.storage.types)) LIM.types = data.storage.types;
       $("x-m-limits").textContent = "Up to " + kb(LIM.maxFile) + " per file, " + kb(LIM.maxTotal) + " of storage in total (" + kb(LIM.used) + " used). PDF, Word (.docx), Excel (.xlsx) and images (JPG, PNG, GIF, WebP, BMP, HEIC, TIFF). New files upload to secure storage when you press Save; only an Admin can delete a stored file.";
     }
-    if (adminOnly) return;
+    if (data.retention !== undefined) RT = data.retention || null;
+    if (adminOnly) { if (state) renderRetention(); return; }
     var d = data.state;
     if (d && Array.isArray(d.docs)) {
       state = normalize(d); sel = {};

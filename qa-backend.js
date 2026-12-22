@@ -30,6 +30,16 @@
   function refused(e) { return { outcome: "refused", refusal: (e && e.message) || "Not allowed." }; }
   function extOf(n) { var m = /\.([A-Za-z0-9]{1,8})$/.exec(n || ""); return m ? m[1].toLowerCase() : ""; }
   function label(p) { return p.full_name ? p.full_name + " (" + p.email + ")" : p.email; }
+  /* The plant's calendar day (Nigeria): the database uses the same day for archive and retention rules. */
+  function today() {
+    try {
+      var parts = new Intl.DateTimeFormat("en-CA", { timeZone: "Africa/Lagos", year: "numeric", month: "2-digit", day: "2-digit" }).formatToParts(new Date());
+      var g = {}; parts.forEach(function (x) { g[x.type] = x.value; });
+      if (g.year && g.month && g.day) return g.year + "-" + g.month + "-" + g.day;
+    } catch (e) { /* fall back to the device day */ }
+    var d = new Date(); return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0");
+  }
+  function isArchivedRow(expiry) { return !!expiry && today() > expiry; }
 
   async function session() { var r = await sb.auth.getSession(); return r.data && r.data.session; }
 
@@ -67,15 +77,18 @@
       docs: docs.map(function (d) {
         return { id: d.id, code: d.code, name: d.name, cat: d.cat, freq: d.freq, owner: d.owner, due: d.due, status: d.status, pct: d.pct,
           prio: d.prio, notes: d.notes, updated: d.updated, files: refs(d.id, ""),
+          batch: d.batch_code || "", expiry: d.expiry_date || "", sale: d.sale_date || "", retain: d.retain_until || "",
           history: hist.filter(function (h) { return h.doc_id === d.id; }).map(function (h) { return { cycle: h.cycle, done: h.done, by: h.by, files: refs(d.id, h.cycle) }; }) };
       }),
       log: acts.map(function (l) { return { t: Number(l.t), msg: l.msg, by: l.by }; }),
       audit: audit ? { name: audit.name, auditor: audit.auditor, date: audit.date, items: audit.items || [] } : { name: "Audit day", items: [] },
       sessions: sessions.map(function (x) { return { t: Number(x.t), name: x.name, auditor: x.auditor, date: x.date, items: x.items || [], by: x.created_by }; })
     };
+    var retention = null;
+    try { var rs = await sb.rpc("retention_status"); if (!rs.error) retention = rs.data; } catch (e) { /* shown as unknown */ }
     var used = files.reduce(function (a, f) { return a + (Number(f.size) || 0); }, 0);
     var out = {
-      access: "ok", anonymous: false, me: me, state: state,
+      access: "ok", anonymous: false, me: me, state: state, retention: retention, today: today(),
       files: files.map(function (f) { return { id: f.id, name: f.name, size: Number(f.size) || 0, type: f.type, docId: f.doc_id, docCode: f.doc_code, cycle: f.cycle, by: f.uploaded_by, at: f.uploaded_at }; }),
       storage: { used: used, maxFile: MAX_FILE, maxTotal: MAX_TOTAL, chunkBytes: MAX_FILE, types: Object.keys(TYPES) }
     };
@@ -104,7 +117,8 @@
     (state.cats || []).forEach(function (c, i) { R.cats[c.code] = { code: c.code, name: c.name, short: c.short || c.name, color: c.color, icon: c.icon || "folder", sort: i }; });
     (state.docs || []).forEach(function (d, i) {
       R.docs[d.id] = { id: d.id, code: d.code || "", name: d.name, cat: d.cat || "", freq: d.freq || "One-off", owner: d.owner || "", due: d.due || "",
-        status: d.status || "Not started", pct: Math.max(0, Math.min(100, Math.round(+d.pct || 0))), prio: d.prio || "Normal", notes: d.notes || "", updated: d.updated || "", sort: i };
+        status: d.status || "Not started", pct: Math.max(0, Math.min(100, Math.round(+d.pct || 0))), prio: d.prio || "Normal", notes: d.notes || "", updated: d.updated || "", sort: i,
+        batch_code: String(d.batch || "").slice(0, 80), expiry_date: isDate(d.expiry) ? d.expiry : null, sale_date: isDate(d.sale) ? d.sale : null };
       (d.files || []).forEach(function (f) { if (f && f.id) R.links[f.id] = { doc_id: d.id, doc_code: d.code || "", cycle: "" }; });
       (d.history || []).forEach(function (h) {
         var id = d.id + "|" + h.cycle + "|" + h.done;
@@ -127,6 +141,7 @@
     last.fileLinks = {};
     (files || []).forEach(function (f) { last.fileLinks[f.id] = { doc_id: f.doc_id, doc_code: f.doc_code, cycle: f.cycle || "" }; });
   }
+  function isDate(v) { return /^\d{4}-\d{2}-\d{2}$/.test(v || ""); }
   function same(a, b) { return JSON.stringify(a) === JSON.stringify(b); }
   function changed(now, before) { return Object.keys(now).filter(function (k) { return !before[k] || !same(now[k], before[k]); }).map(function (k) { return now[k]; }); }
   function gone(now, before) { return Object.keys(before).filter(function (k) { return !now[k]; }); }
@@ -135,7 +150,14 @@
     if (!me || !ROLE_RANK[me.role] || me.role === "viewer") throw Object.assign(new Error("Your role (viewer) cannot edit documents."), { refusal: true });
     var R = rowsOf(input.state || {}), L = last;
     var removedDocs = gone(R.docs, L.docs);
-    if (removedDocs.length && me.role !== "admin") throw Object.assign(new Error("Only an Admin can delete documents or restore a backup that removes them."), { refusal: true });
+    /* Retention lock: the database decides (and logs blocked attempts) before anything is written. */
+    for (var r0 = 0; r0 < removedDocs.length; r0++) {
+      var why = chk(await sb.rpc("doc_delete_check", { p_doc: removedDocs[r0] }));
+      if (why) throw Object.assign(new Error(why), { refusal: true, resync: true });
+    }
+    if (removedDocs.length && me.role !== "admin") throw Object.assign(new Error("Only an Admin can delete documents or restore a backup that removes them."), { refusal: true, resync: true });
+    /* Archived records are read-only: never send them (the database refuses them anyway). */
+    function live(id) { return !(L.docs[id] && isArchivedRow(L.docs[id].expiry_date)); }
 
     var setRows = [];
     if (R.settings.inspection !== L.settings.inspection) setRows.push({ key: "inspection", value: R.settings.inspection });
@@ -144,13 +166,13 @@
 
     var c = changed(R.cats, L.cats);
     if (c.length) chk(await sb.from("categories").upsert(c));
-    var d = changed(R.docs, L.docs);
+    var d = changed(R.docs, L.docs).filter(function (x) { return live(x.id); });
     if (d.length) chk(await sb.from("documents").upsert(d));
-    var h = changed(R.hist, L.hist);
+    var h = changed(R.hist, L.hist).filter(function (x) { return live(x.doc_id); });
     if (h.length) chk(await sb.from("document_history").upsert(h, { ignoreDuplicates: true }));
 
     // Files follow their document and cycle (roll-over moves them into the completed cycle).
-    var relink = Object.keys(R.links).filter(function (id) { return L.fileLinks[id] && !same(R.links[id], L.fileLinks[id]); });
+    var relink = Object.keys(R.links).filter(function (id) { return L.fileLinks[id] && !same(R.links[id], L.fileLinks[id]) && live(R.links[id].doc_id) && live(L.fileLinks[id].doc_id); });
     for (var i = 0; i < relink.length; i++) chk(await sb.from("files").update(R.links[relink[i]]).eq("id", relink[i]));
 
     var newLogs = Object.keys(R.logs).filter(function (k) { return !L.logs[k]; }).map(function (k) { return R.logs[k]; })
@@ -173,6 +195,8 @@
     }
     var fileLinks = L.fileLinks;
     relink.forEach(function (id) { fileLinks[id] = R.links[id]; });
+    /* Archived rows stay as the server has them, so they are never re-sent. */
+    Object.keys(L.docs).forEach(function (id) { if (!live(id) && R.docs[id]) R.docs[id] = L.docs[id]; });
     last = R; last.fileLinks = fileLinks;
     return { outcome: "saved" };
   }
@@ -218,7 +242,15 @@
     if (!res.ok) throw new Error("The file didn't arrive – try again.");
     return await res.blob();
   }
-  async function deleteFile(id) { await fileFn(id, "delete"); if (last) delete last.fileLinks[id]; }
+  async function fileDeleteCheck(id) { return chk(await sb.rpc("file_delete_check", { p_file: id })); }
+  async function deleteFile(id) {
+    var why = await fileDeleteCheck(id);
+    if (why) throw Object.assign(new Error(why), { refusal: true });
+    await fileFn(id, "delete"); if (last) delete last.fileLinks[id];
+  }
+  /* Admin backup: the database returns records + file list and logs the export; files come through file-url. */
+  async function backupManifest() { return chk(await sb.rpc("backup_manifest")); }
+  async function fileUrl(id) { return await fileFn(id, "download"); }
 
   /* ---------- the Hark-style action interface the dashboard calls ---------- */
   async function run(action, input) {
@@ -232,6 +264,11 @@
           chk(await sb.rpc("log_access", { p_kind: input.kind === "download" ? "view" : input.kind || "view", p_detail: String(input.file || "") + (input.doc ? " · " + input.doc : "") }));
           return { outcome: "saved" };
         case "save_state": return await saveState(input);
+        case "check_delete": return { outcome: "saved", reason: chk(await sb.rpc("doc_delete_check", { p_doc: input.id })) || "" };
+        case "check_file_delete": return { outcome: "saved", reason: (await fileDeleteCheck(input.id)) || "" };
+        case "retention_status": return { outcome: "saved", retention: chk(await sb.rpc("retention_status")) };
+        case "log_retention": chk(await sb.rpc("log_retention_event", { p_kind: input.kind, p_detail: String(input.detail || "").slice(0, 500) })); return { outcome: "saved" };
+        case "unarchive": chk(await sb.rpc("admin_unarchive", { p_doc: input.id, p_expiry: input.expiry })); break;
         case "set_user": chk(await sb.rpc("admin_set_user", { p_email: input.email, p_role: input.role })); break;
         case "remove_user": chk(await sb.rpc("admin_remove", { p_user: input.id || null, p_email: input.email || "" })); break;
         case "approve_request": chk(await sb.rpc("admin_approve", { p_user: input.ref, p_role: input.role })); break;
@@ -241,13 +278,14 @@
       return { outcome: "saved", data: await load() };
     } catch (e) {
       if (e && e.code === "sign_in") throw e;
-      if (e && e.refusal) return refused(e);
+      if (e && e.refusal) { var rf = refused(e); if (e.resync) rf.resync = true; return rf; }
       if (e && /fetch|network/i.test(e.message || "")) throw err("network", e.message);
       return refused(e);
     }
   }
 
-  window.QA = { sb: sb, load: load, run: run, upload: upload, fetchFile: fetchFile, deleteFile: deleteFile, me: function () { return me; } };
+  window.QA = { sb: sb, load: load, run: run, upload: upload, fetchFile: fetchFile, deleteFile: deleteFile, backupManifest: backupManifest, fileUrl: fileUrl,
+    today: today, isArchived: isArchivedRow, me: function () { return me; } };
   window.Hark = Object.assign(window.Hark || {}, {
     app: {
       load: function () { return load().then(function (d) { return { outcome: "saved", data: d }; }); },
