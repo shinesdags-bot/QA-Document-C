@@ -43,8 +43,11 @@
 
   async function session() { var r = await sb.auth.getSession(); return r.data && r.data.session; }
 
-  async function fetchAll(table, order, asc, limit) {
-    var q = sb.from(table).select("*");
+  /* v8: a document's notes are not selectable from the table (PIN-locked records keep them private);
+     they come from doc_private(), which only returns notes the caller may see. */
+  var DOC_COLS = "id,code,name,cat,freq,owner,due,status,pct,prio,updated,sort,updated_at,updated_by,batch_code,expiry_date,sale_date,retain_until";
+  async function fetchAll(table, order, asc, limit, cols) {
+    var q = sb.from(table).select(cols || "*");
     if (order) q = q.order(order, { ascending: asc !== false });
     if (limit) q = q.limit(limit);
     else q = q.range(0, 9999);
@@ -61,10 +64,13 @@
     me = { id: p.id, name: p.full_name, email: p.email, role: p.role, owner: !!p.is_owner, label: label(p) };
 
     var res = await Promise.all([
-      fetchAll("categories", "sort"), fetchAll("documents", "sort"), fetchAll("document_history", "created_at"),
+      fetchAll("categories", "sort"), fetchAll("documents", "sort", true, 0, DOC_COLS), fetchAll("document_history", "created_at"),
       fetchAll("files", "uploaded_at", false), fetchAll("activity_log", "id", false, 300), fetchAll("settings"),
-      fetchAll("audit_folder"), fetchAll("audit_sessions", "t", false)
+      fetchAll("audit_folder"), fetchAll("audit_sessions", "t", false), sb.rpc("doc_private")
     ]);
+    var priv = chk(res[8]) || {};
+    var lockedIds = {}; (priv.locked || []).forEach(function (id) { lockedIds[id] = true; });
+    var privNotes = priv.notes || {}, unlocked = priv.unlocked || {};
     var cats = res[0], docs = res[1], hist = res[2], files = res[3], acts = res[4], settings = res[5], audit = res[6][0], sessions = res[7];
     var set = {}; settings.forEach(function (r) { set[r.key] = r.value; });
     function refs(docId, cycle) {
@@ -76,7 +82,8 @@
       cats: cats.map(function (c) { return { code: c.code, name: c.name, short: c.short, color: c.color, icon: c.icon }; }),
       docs: docs.map(function (d) {
         return { id: d.id, code: d.code, name: d.name, cat: d.cat, freq: d.freq, owner: d.owner, due: d.due, status: d.status, pct: d.pct,
-          prio: d.prio, notes: d.notes, updated: d.updated, files: refs(d.id, ""),
+          prio: d.prio, notes: privNotes[d.id] || "", updated: d.updated, files: refs(d.id, ""),
+          locked: !!lockedIds[d.id], unlockedUntil: unlocked[d.id] || "",
           batch: d.batch_code || "", expiry: d.expiry_date || "", sale: d.sale_date || "", retain: d.retain_until || "",
           history: hist.filter(function (h) { return h.doc_id === d.id; }).map(function (h) { return { cycle: h.cycle, done: h.done, by: h.by, files: refs(d.id, h.cycle) }; }) };
       }),
@@ -86,7 +93,7 @@
     };
     var retention = null;
     try { var rs = await sb.rpc("retention_status"); if (!rs.error) retention = rs.data; } catch (e) { /* shown as unknown */ }
-    var used = files.reduce(function (a, f) { return a + (Number(f.size) || 0); }, 0);
+    var used = Number(priv.used) >= 0 ? Number(priv.used) : files.reduce(function (a, f) { return a + (Number(f.size) || 0); }, 0);
     var out = {
       access: "ok", anonymous: false, me: me, state: state, retention: retention, today: today(),
       files: files.map(function (f) { return { id: f.id, name: f.name, size: Number(f.size) || 0, type: f.type, docId: f.doc_id, docCode: f.doc_code, cycle: f.cycle, by: f.uploaded_by, at: f.uploaded_at }; }),
@@ -167,7 +174,7 @@
     var c = changed(R.cats, L.cats);
     if (c.length) chk(await sb.from("categories").upsert(c));
     var d = changed(R.docs, L.docs).filter(function (x) { return live(x.id); });
-    if (d.length) chk(await sb.from("documents").upsert(d));
+    if (d.length) chk(await sb.rpc("upsert_documents", { p_rows: d }));   // v8: notes are not selectable, so no table upsert
     var h = changed(R.hist, L.hist).filter(function (x) { return live(x.doc_id); });
     if (h.length) chk(await sb.from("document_history").upsert(h, { ignoreDuplicates: true }));
 
@@ -202,12 +209,13 @@
   }
 
   /* ---------- files ---------- */
-  async function fileFn(id, kind) {
-    var r = await sb.functions.invoke("file-url", { body: { file: id, kind: kind } });
+  async function fileFn(id, kind, pin) {
+    var body = { file: id, kind: kind }; if (pin) body.pin = String(pin);
+    var r = await sb.functions.invoke("file-url", { body: body });
     if (r.error) {
-      var msg = r.error.message;
-      try { var b = await r.error.context.json(); if (b && b.error) msg = b.error; } catch (e) { /* keep message */ }
-      throw Object.assign(new Error(msg), { refusal: true });
+      var msg = r.error.message, pinReq = false, out = false;
+      try { var b = await r.error.context.json(); if (b && b.error) { msg = b.error; pinReq = !!b.pin_required; out = !!b.locked_out; } } catch (e) { /* keep message */ }
+      throw Object.assign(new Error(msg), { refusal: true, pinRequired: pinReq, lockedOut: out });
     }
     return r.data;
   }
@@ -236,8 +244,8 @@
     if (last) last.fileLinks[f.id] = { doc_id: f.doc_id, doc_code: f.doc_code, cycle: f.cycle || "" };
     return { id: f.id, name: f.name, size: Number(f.size) || file.size, type: f.type || type, docId: f.doc_id, docCode: f.doc_code, cycle: f.cycle, by: f.uploaded_by, at: f.uploaded_at };
   }
-  async function fetchFile(id, kind) {
-    var d = await fileFn(id, kind === "download" ? "download" : "view");
+  async function fetchFile(id, kind, pin) {
+    var d = await fileFn(id, kind === "download" ? "download" : "view", pin);
     var res = await fetch(d.url);
     if (!res.ok) throw new Error("The file didn't arrive – try again.");
     return await res.blob();
@@ -251,6 +259,21 @@
   /* Admin backup: the database returns records + file list and logs the export; files come through file-url. */
   async function backupManifest() { return chk(await sb.rpc("backup_manifest")); }
   async function fileUrl(id) { return await fileFn(id, "download"); }
+
+  /* ---------- v8: per-document PIN ---------- */
+  /* After a successful unlock the record's notes and files are known: keep the save baseline in step,
+     so the next save neither re-sends them nor treats the files as moved. */
+  function noteUnlock(docId, res) {
+    if (!last || !res || !res.ok) return;
+    if (last.docs[docId]) last.docs[docId].notes = res.notes || "";
+    (res.files || []).forEach(function (f) { last.fileLinks[f.id] = { doc_id: f.docId, doc_code: f.docCode, cycle: f.cycle || "" }; });
+  }
+  async function unlock(docId, pin) {
+    var res = chk(await sb.rpc("unlock_document", { p_doc: docId, p_pin: String(pin || "") }));
+    noteUnlock(docId, res);
+    return res;
+  }
+  async function setPin(docId, pin) { return chk(await sb.rpc("set_document_pin", { p_doc: docId, p_pin: pin ? String(pin) : null })); }
 
   /* ---------- the Hark-style action interface the dashboard calls ---------- */
   async function run(action, input) {
@@ -268,6 +291,8 @@
         case "check_file_delete": return { outcome: "saved", reason: (await fileDeleteCheck(input.id)) || "" };
         case "retention_status": return { outcome: "saved", retention: chk(await sb.rpc("retention_status")) };
         case "log_retention": chk(await sb.rpc("log_retention_event", { p_kind: input.kind, p_detail: String(input.detail || "").slice(0, 500) })); return { outcome: "saved" };
+        case "unlock": return { outcome: "saved", unlock: await unlock(input.id, input.pin) };
+        case "set_pin": return { outcome: "saved", pin: await setPin(input.id, input.pin) };
         case "unarchive": chk(await sb.rpc("admin_unarchive", { p_doc: input.id, p_expiry: input.expiry })); break;
         case "set_user": chk(await sb.rpc("admin_set_user", { p_email: input.email, p_role: input.role })); break;
         case "remove_user": chk(await sb.rpc("admin_remove", { p_user: input.id || null, p_email: input.email || "" })); break;
@@ -284,7 +309,7 @@
     }
   }
 
-  window.QA = { sb: sb, load: load, run: run, upload: upload, fetchFile: fetchFile, deleteFile: deleteFile, backupManifest: backupManifest, fileUrl: fileUrl,
+  window.QA = { sb: sb, load: load, run: run, upload: upload, fetchFile: fetchFile, deleteFile: deleteFile, backupManifest: backupManifest, fileUrl: fileUrl, unlock: unlock, setPin: setPin,
     today: today, isArchived: isArchivedRow, me: function () { return me; } };
   window.Hark = Object.assign(window.Hark || {}, {
     app: {

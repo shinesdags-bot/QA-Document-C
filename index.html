@@ -431,6 +431,30 @@
       .x-rtcalc { font: var(--type-small); color: var(--text-secondary); }
       .x-rtcalc b { color: var(--x-head); }
       .x-mini--arch { --c: light-dark(#0A2463, #8FB4F0); }
+      /* v8: per-document PIN lock */
+      .x-mini--lock { --c: light-dark(#0A2463, #8FB4F0); gap: 4px; padding-left: 8px; }
+      .x-mini--lock::before { display: none; }
+      .x-mini--lock .x-ic { width: 13px; height: 13px; }
+      .x-pin-in { font: 600 22px/1.2 "Geist Mono", ui-monospace, monospace; letter-spacing: .5em; text-align: center; -webkit-text-security: disc; max-width: 12ch; }
+      .x-pin-in::placeholder { letter-spacing: normal; font: var(--type-small); -webkit-text-security: none; }
+      #x-pin .x-pin-in { max-width: none; width: 100%; min-height: 56px; }
+      .x-pinbox { padding: 12px 14px; border-radius: var(--r-s); border: 1px solid color-mix(in srgb, var(--x-blue) 30%, transparent); background: color-mix(in srgb, var(--x-blue) 6%, transparent); }
+      .x-pinbox > span { display: inline-flex; align-items: center; gap: 6px; }
+      .x-pinstate { font: var(--type-small); color: var(--text-secondary); margin: 0; }
+      .x-pinrow { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 16px; }
+      .x-pinrow .x-chk { display: inline-flex; align-items: center; gap: 8px; font: var(--type-small); }
+      .x-pinform { display: grid; gap: 14px; padding: 0 24px 24px; }
+      .x-pin-lead { display: flex; gap: 12px; align-items: flex-start; font: var(--type-small); }
+      .x-pin-lead .x-ic { flex: none; width: 28px; height: 28px; color: var(--x-blue); }
+      /* v8: clean-slate empty state */
+      .x-empty0 { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 20px; margin-bottom: 16px; padding: 18px 20px; border-radius: var(--r-m, 14px);
+        border: 1.5px dashed color-mix(in srgb, var(--x-blue) 55%, transparent); background: color-mix(in srgb, var(--x-blue) 7%, transparent); }
+      .x-empty0 .x-ic { width: 32px; height: 32px; color: var(--x-blue); flex: none; }
+      .x-empty0 div { flex: 1 1 240px; }
+      .x-empty0 b { display: block; font: var(--type-label); font-size: 16px; }
+      .x-empty0 p { margin: 4px 0 0; font: var(--type-small); color: var(--text-secondary); }
+      .x-chartempty[hidden], .x-empty0[hidden], .x-pinbox[hidden], .x-pinrow[hidden], .x-chk[hidden] { display: none !important; }
+      .x-chartempty { display: grid; place-items: center; min-height: 180px; padding: 16px; text-align: center; font: var(--type-small); color: var(--text-secondary); }
       .x-r-viewer .x-adminonly, .x-r-editor .x-adminonly, .x-r-admin .x-nonadmin { display: none !important; }
     </style>
   </head>
@@ -896,6 +920,14 @@
         <label class="x-field">Notes
           <textarea class="x-input" id="x-m-notes" rows="3"></textarea>
         </label>
+        <div class="x-field x-pinbox" id="x-m-pinbox">
+          <span><svg class="x-ic" viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>PIN lock <small class="muted">(optional)</small></span>
+          <p class="x-pinstate" id="x-m-pinstate"></p>
+          <div class="x-pinrow" id="x-m-pinrow">
+            <input class="x-input x-pin-in" id="x-m-pin" type="text" inputmode="numeric" pattern="[0-9]*" maxlength="4" autocomplete="off" autocorrect="off" spellcheck="false" placeholder="4 digits" aria-label="Document PIN, 4 digits" />
+            <label class="x-chk" id="x-m-pinrm-wrap"><input type="checkbox" class="x-sel" id="x-m-pinrm" /> Remove PIN</label>
+          </div>
+        </div>
         <div class="x-field">
           <span>Files</span>
           <ul class="x-mfiles" id="x-m-files"></ul>
@@ -936,6 +968,20 @@
           <button class="x-primary x-danger" type="button" id="x-ask-ok">Delete</button>
         </div>
       </div>
+    </dialog>
+    <dialog class="x-modal x-modal--sm" id="x-pin" aria-labelledby="x-pin-h">
+      <form class="x-pinform" id="x-pin-form" novalidate>
+        <div class="x-modal__bar"><h2 id="x-pin-h">Enter PIN</h2></div>
+        <div class="x-pin-lead"><svg class="x-ic" viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg><p id="x-pin-msg"></p></div>
+        <label class="x-field">4-digit PIN
+          <input class="x-input x-pin-in" id="x-pin-in" type="text" inputmode="numeric" pattern="[0-9]*" maxlength="4" autocomplete="off" autocorrect="off" spellcheck="false" enterkeyhint="go" />
+        </label>
+        <p class="x-err" id="x-pin-err" role="alert"></p>
+        <div class="x-modal__foot">
+          <button class="btn" type="button" id="x-pin-no">Cancel</button>
+          <button class="x-primary" type="submit" id="x-pin-ok">Unlock</button>
+        </div>
+      </form>
     </dialog>
     <div class="x-upl" id="x-upl" role="status" aria-live="polite" hidden>
       <div class="x-xfer" id="x-upl-list"></div>
@@ -998,6 +1044,7 @@
     doc: '<path d="M6 2h8l5 5v15H6z"/><path d="M14 2v5h5M9 13h7M9 17h7"/>',
     check: '<circle cx="12" cy="12" r="9"/><path d="M8 12.5l2.7 2.7L16 9.5"/>',
     clock: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
+    lock: '<rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/>',
     dash: '<circle cx="12" cy="12" r="9" stroke-dasharray="3 3.2"/>',
     eye: '<path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>',
     alert: '<path d="M12 3l9.5 17h-19z"/><path d="M12 10v4M12 17.5v.01"/>',
@@ -1223,7 +1270,8 @@
         freq: FREQ.indexOf(x.freq) >= 0 ? x.freq : "One-off", owner: String(x.owner || ""), due: isDate(x.due) ? x.due : "",
         status: STATUS.indexOf(x.status) >= 0 ? x.status : "Not started", pct: pct, prio: PRIO.indexOf(x.prio) >= 0 ? x.prio : "Normal",
         notes: String(x.notes || ""), updated: x.updated || "", files: [],
-        batch: String(x.batch || "").slice(0, 80), expiry: isDate(x.expiry) ? x.expiry : "", sale: isDate(x.sale) ? x.sale : "", retain: isDate(x.retain) ? x.retain : "" };
+        batch: String(x.batch || "").slice(0, 80), expiry: isDate(x.expiry) ? x.expiry : "", sale: isDate(x.sale) ? x.sale : "", retain: isDate(x.retain) ? x.retain : "",
+        locked: !!x.locked, unlockedUntil: String(x.unlockedUntil || "") };
       /* A file is a reference to secure storage; a backup from before storage may still carry the file itself (data), which is uploaded on restore. */
       function files(arr) {
         return (Array.isArray(arr) ? arr : []).filter(function (f) { return f && f.name && (f.id || (typeof f.data === "string" && f.data.indexOf("data:") === 0)); }).map(function (f) {
@@ -1359,7 +1407,7 @@
     return arr.reduce(function (p, f) { return p.then(function () { return uploadOne(f, d.id, cycle).then(function (m) { if (m) ok.push(m); }); }); }, Promise.resolve()).then(function () {
       if (ok.length && state && byId(d.id)) {
         d.updated = TODAY;
-        log(ok.length === 1 ? "File attached to " + label(d) + " (" + ok[0].name + ")" : ok.length + " files attached to " + label(d));
+        log(ok.length === 1 ? "File attached to " + label(d) + (d.locked ? "" : " (" + ok[0].name + ")") : ok.length + " files attached to " + label(d));
       }
       if (state) render();
       return ok;
@@ -1369,7 +1417,12 @@
     var m = FM[id];
     if (!m) return Promise.reject(new Error("This file is no longer stored."));
     x.total = 1; drawXfer();
-    return QA.fetchFile(id, kind).then(function (blob) {
+    return QA.fetchFile(id, kind).catch(function (e) {
+      var d = e && e.pinRequired ? byId(m.docId) : null;
+      if (!d) throw e;
+      d.unlockedUntil = "";
+      return askPin(d).then(function (ok) { if (!ok) throw new Error("Locked – enter the document's PIN to open this file."); return QA.fetchFile(id, kind); });
+    }).then(function (blob) {
       x.done = 1; drawXfer();
       return m.type && blob.type !== m.type ? new Blob([blob], { type: m.type }) : blob;
     });
@@ -1507,12 +1560,12 @@
     function share(n) { return N ? Math.round((n / N) * 100) : 0; }
     var kpis = [
       { f: "all", label: "Documents", fig: N, sub: "in " + plural(state.cats.length, "category"), c: "var(--x-k-total)", ic: "doc" },
-      { f: "Completed", label: "Completed", fig: counts.done, sub: "<b>" + share(counts.done) + "%</b> of " + N + " documents", c: "var(--x-s-done)", ic: "check" },
-      { f: "In progress", label: "In progress", fig: counts.ip, sub: "<b>" + share(counts.ip) + "%</b> of " + N + " documents", c: "var(--x-s-ip)", ic: "clock" },
-      { f: "Not started", label: "Not started", fig: counts.ns, sub: "<b>" + share(counts.ns) + "%</b> of " + N + " documents", c: "var(--x-s-ns)", ic: "dash" },
-      { f: "Needs review", label: "Needs review", fig: counts.nr, sub: "of " + N + " documents", c: "var(--x-s-nr)", ic: "eye" },
+      { f: "Completed", label: "Completed", fig: counts.done, sub: N ? "<b>" + share(counts.done) + "%</b> of " + N + " documents" : "No documents yet", c: "var(--x-s-done)", ic: "check" },
+      { f: "In progress", label: "In progress", fig: counts.ip, sub: N ? "<b>" + share(counts.ip) + "%</b> of " + N + " documents" : "No documents yet", c: "var(--x-s-ip)", ic: "clock" },
+      { f: "Not started", label: "Not started", fig: counts.ns, sub: N ? "<b>" + share(counts.ns) + "%</b> of " + N + " documents" : "No documents yet", c: "var(--x-s-ns)", ic: "dash" },
+      { f: "Needs review", label: "Needs review", fig: counts.nr, sub: N ? "of " + N + " documents" : "No documents yet", c: "var(--x-s-nr)", ic: "eye" },
       { f: "Overdue", label: "Overdue", fig: counts.late, sub: "past due and under 100%", c: "var(--x-s-od)", ic: "alert" },
-      { f: "Critical", label: "Critical open", fig: critOpen, sub: "of " + crit.length + " critical documents", c: "var(--x-k-crit)", ic: "flag" }
+      { f: "Critical", label: "Critical open", fig: critOpen, sub: crit.length ? "of " + crit.length + " critical documents" : "No critical documents yet", c: "var(--x-k-crit)", ic: "flag" }
     ];
     $("x-kpis").xFill = kpis.map(function (k) {
       var on = k.f === "Critical" ? view.prio === "Critical" && !view.status : k.f !== "all" && view.status === k.f && !view.prio;
@@ -1524,7 +1577,7 @@
     // ring + priority readiness
     var C = 326.73;
     $("x-ring-val").setAttribute("stroke-dashoffset", String(C - (C * overall) / 100));
-    $("x-ring-fig").textContent = overall + "%";
+    $("x-ring-fig").textContent = N ? overall + "%" : "—";
     $("x-ring").classList.toggle("is-full", overall === 100);
     $("x-ring").setAttribute("aria-label", "Overall inspection readiness " + overall + "%");
     var pc = { Critical: "var(--x-p-crit)", High: "var(--x-p-high)", Normal: "var(--x-p-norm)" };
@@ -1532,7 +1585,8 @@
       var list = docs.filter(function (d) { return d.prio === p; }), a = avg(list);
       return "<div><dt><span>" + p + " · " + plural(list.length, "doc") + "</span><b>" + a + "%</b></dt><dd>" + bar(a, "--c:" + pc[p]) + "</dd></div>";
     }).join("");
-    $("x-lead").xFill = left >= 0
+    $("x-lead").xFill = !N ? "<strong>No documents yet.</strong> Readiness, KPIs and charts fill in as soon as the first document is added."
+      : left >= 0
       ? "<strong>" + (left === 0 ? "Inspection is today." : plural(left, "day") + " to the inspection.") + "</strong> " + plural(critOpen, "critical document") + " and " + plural(counts.late, "overdue item") + " still open."
       : "<strong>The inspection date has passed.</strong> Set the next date in the header.";
 
@@ -1548,8 +1602,35 @@
     renderArchive();
     renderRetention();
     renderCharts(counts);
+    renderEmpty(N);
     persist();
   }
+  /* v8: clean-slate empty state on every screen, with the way to add the first document. */
+  var EMPTY = {
+    overview: ["No documents yet", "The register is ready for go-live. Add the first document and readiness, KPIs and charts fill in automatically."],
+    register: ["The register is empty", "Add a document to start. Its code (e.g. FSM-001) is suggested from the category, and you can attach its file before you save."],
+    categories: ["The 10 categories are ready", "New documents slot into their category, code and colour automatically."],
+    activity: ["No activity yet", "Every add, edit, upload and status change will be listed here with who did it."],
+    pack: ["Nothing in the inspection pack yet", "The checklist, critical gaps and backups fill in as documents are added."],
+    archive: ["No archived records", "A record moves here, read-only, the day after its expiry / best-before date."],
+    retention: ["No records to retain yet", "Add documents with an expiry / best-before date or a date of sale and their retain-until dates appear here."],
+    audit: ["The Audit Folder is empty", "Add documents to the register first, then stage them here for audit day."]
+  };
+  function renderEmpty(N) {
+    Object.keys(EMPTY).forEach(function (id) {
+      var sec = $(id); if (!sec) return;
+      var box = sec.querySelector(".x-empty0");
+      if (!box) {
+        box = document.createElement("div"); box.className = "x-empty0"; box.setAttribute("role", "status");
+        var sh = sec.querySelector(".x-sh"); if (sh && sh.nextSibling) sec.insertBefore(box, sh.nextSibling); else sec.appendChild(box);
+      }
+      box.hidden = !!N;
+      if (N) return;
+      box.xFill = icon("doc") + "<div><b>" + esc(EMPTY[id][0]) + "</b><p>" + esc(EMPTY[id][1]) + (canEdit() ? "" : " An Editor or Admin adds documents.") + "</p></div>" +
+        (canEdit() ? '<button type="button" class="x-primary" data-add>' + '<svg class="x-ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>Add document</button>' : "");
+    });
+  }
+  document.addEventListener("click", function (e) { if (e.target.closest("[data-add]") && state && canEdit()) openModal(null); });
 
   function renderSoon() {
     var limit = addDays(TODAY, 7);
@@ -1615,8 +1696,10 @@
     var scol = ["var(--x-s-done)", "var(--x-s-ip)", "var(--x-s-ns)", "var(--x-s-nr)"];
     var N = state.docs.length;
     $("x-donut").setAttribute("aria-label", names.map(function (n, i) { return n + " " + vals[i]; }).join(", ") + " of " + N + " documents");
-    $("x-donut-cap").xFill = counts.done + " of " + N + " documents completed<small>Documents by status</small>";
-    if (!charts.donut) {
+    $("x-donut-cap").xFill = N ? counts.done + " of " + N + " documents completed<small>Documents by status</small>" : "No documents yet<small>Documents by status</small>";
+    chartEmpty("x-donut", !N, "The status chart appears once documents are added.");
+    if (!N) { if (charts.donut) { charts.donut.destroy(); charts.donut = null; } }
+    else if (!charts.donut) {
       charts.donut = new Chart($("x-donut"), {
         type: "doughnut",
         data: { labels: names, datasets: [{ data: vals, backgroundColor: scol, borderColor: "var(--x-surface)", borderWidth: 2 }] },
@@ -1634,7 +1717,10 @@
       $("x-bars-cap").xFill = labels[hi] + " leads at " + data[hi] + "%; " + labels[lo] + " trails at " + data[lo] + "%<small>Average completion of each category's documents, %</small>";
       $("x-bars").setAttribute("aria-label", cats.map(function (c, i) { return c.short + " " + data[i] + "%"; }).join(", "));
     }
-    if (!charts.bars) {
+    if (!data.length) $("x-bars-cap").xFill = "Completion by category<small>Shows once documents are added</small>";
+    chartEmpty("x-bars", !data.length, "Category completion appears once documents are added.");
+    if (!data.length) { if (charts.bars) { charts.bars.destroy(); charts.bars = null; } }
+    else if (!charts.bars) {
       charts.bars = new Chart($("x-bars"), {
         type: "bar",
         data: { labels: labels, datasets: [{ label: "Completion", data: data, backgroundColor: function (ctx) { return charts.barColors[ctx.dataIndex] || "var(--chart-muted)"; } }] },
@@ -1651,6 +1737,11 @@
     } else { charts.bars.data.labels = labels; charts.bars.data.datasets[0].data = data; charts.bars.update(); }
   }
 
+  function chartEmpty(id, on, msg) {
+    var cv = $(id), wrap = cv.parentNode, ph = wrap.parentNode.querySelector(".x-chartempty");
+    if (!ph) { ph = document.createElement("p"); ph.className = "x-chartempty"; wrap.parentNode.insertBefore(ph, wrap.nextSibling); }
+    ph.textContent = msg; ph.hidden = !on; wrap.hidden = on;
+  }
   function opts(list, val, all) {
     return '<option value="">' + all + "</option>" + list.map(function (v) { return '<option value="' + esc(v) + '"' + (v === val ? " selected" : "") + ">" + esc(v) + "</option>"; }).join("");
   }
@@ -1702,7 +1793,7 @@
       '<th scope="row">' + esc(d.name) + (d.notes ? "<small>" + esc(d.notes) + "</small>" : "") +
         (late ? '<span class="x-od">Overdue · ' + plural(overdueBy, "day") + "</span>" : "") +
         (inA ? ' <span class="x-mini x-mini--audit">In Audit Folder</span>' : "") +
-        (arch ? ' <span class="x-mini x-mini--arch">Archived · read-only</span>' : "") + "</th>" +
+        (arch ? ' <span class="x-mini x-mini--arch">Archived · read-only</span>' : "") + lockTag(d) + "</th>" +
       td("Category", '<span class="x-catlabel" style="' + cstyle(d.cat) + '" title="' + esc(d.cat) + '"><i></i>' + esc(c ? c.short : d.cat) + "</span>") +
       td("Priority", prPill(d.prio)) +
       td("Frequency", esc(d.freq)) +
@@ -1721,7 +1812,7 @@
   function renderTable() {
     var list = filtered();
     var active = view.q || view.cat || view.status || view.owner || view.prio;
-    $("x-rows").xFill = list.length ? list.map(row).join("") : '<tr><td colspan="13" class="x-empty">No documents match these filters.</td></tr>';
+    $("x-rows").xFill = list.length ? list.map(row).join("") : '<tr><td colspan="13" class="x-empty">' + (state.docs.length ? "No documents match these filters." : "No documents yet. Use Add document to create the first one.") + "</td></tr>";
     syncSel(list);
     $("x-count").xFill = "Showing " + list.length + " of " + state.docs.length + " · readiness of shown documents " + avg(list) + "%" +
       (active ? ' · <button type="button" class="btn" id="x-clear">Clear filters</button>' : "");
@@ -1805,8 +1896,12 @@
     if (!d) return;
     var act = b.getAttribute("data-act");
     if (act === "edit") openModal(d);
-    else if (act === "attach") { var inp = $("x-attach"); inp.value = ""; inp.setAttribute("data-id", d.id); inp.click(); }
-    else if (act === "done") { setPct(d, 100, "Completed"); render(); }
+    else if (act === "attach") {
+      /* Locked: unlock first (the browser only opens a file picker straight from a tap, so the picker opens on the next tap). */
+      if (lockedForMe(d)) { askPin(d).then(function (ok) { if (ok) { render(); tell("Unlocked", label(d) + " is unlocked for 15 minutes. Tap Attach again to choose the files."); } }); return; }
+      var inp = $("x-attach"); inp.value = ""; inp.setAttribute("data-id", d.id); inp.click();
+    }
+    else if (act === "done") withOpen(d, function (x) { setPct(x, 100, "Completed"); render(); });
     else if (act === "audit") { stage([d.id]); render(); }
     else if (act === "del") {
       if (!isAdmin()) return;
@@ -1844,7 +1939,7 @@
     var b = e.target.closest("[data-pct]");
     if (!b) return;
     var d = byId(b.closest("li").getAttribute("data-id"));
-    if (d) { setPct(d, +b.getAttribute("data-pct"), d.status); render(); }
+    if (d) { var pv = +b.getAttribute("data-pct"); withOpen(d, function (x) { setPct(x, pv, x.status); render(); }); }
   });
   $("x-banner").addEventListener("click", function (e) {
     var b = e.target.closest("button");
@@ -1884,6 +1979,10 @@
     $("x-m-code").value = c ? nextCode(c.code) : "";
   }
   function openModal(d) {
+    if (!d) return openModalNow(null);
+    withOpen(d, openModalNow);
+  }
+  function openModalNow(d) {
     editingId = d ? d.id : null;
     codeTouched = !!d;
     pendingFiles = [];
@@ -1927,6 +2026,7 @@
     $("x-m-unarch").hidden = !(arch && isAdmin());
     $("x-m-unexp").value = ""; $("x-m-unexp").min = rtToday();
     if (arch) $("x-m-title").textContent = d.code + " · Archived";
+    pinBox(d, ro);
     rtCalc();
     $("x-m-upload").value = "";
     $("x-m-err").textContent = "";
@@ -2007,6 +2107,10 @@
     var cat = $("x-m-cat").value;
     var code = $("x-m-code").value.trim().toUpperCase();
     if (!name) { err.textContent = "Give the document a name."; $("x-m-name").focus(); return; }
+    var pinVal = $("x-m-pin").value.trim(), pinRm = $("x-m-pinrm").checked, was = editingId ? byId(editingId) : null, pinOp = null;
+    if (pinVal && !/^[0-9]{4}$/.test(pinVal)) { err.textContent = "The PIN must be exactly 4 digits (0–9)."; $("x-m-pin").focus(); return; }
+    if (was && was.locked && isAdmin() && pinRm) pinOp = { pin: null };
+    else if (pinVal && (!was || !was.locked || isAdmin())) pinOp = { pin: pinVal };
     var newCat = null;
     if (cat === "__new") {
       cat = $("x-m-newcat").value.trim();
@@ -2046,8 +2150,101 @@
     closeModal();
     render();
     if (uploads.length) uploadMany(uploads, d, cycle);
+    if (pinOp) applyPin(d, pinOp.pin);
   });
   $("x-add").addEventListener("click", function () { openModal(null); });
+
+  /* ---------- v8: per-document PIN lock ----------
+     The database decides: notes and files of a locked record only reach a non-Admin after unlock_document()
+     accepts the PIN (15-minute grant); file-url refuses without it. This code only asks for the PIN. */
+  function lockTag(d) { return d && d.locked ? ' <span class="x-mini x-mini--lock" title="PIN locked: Editors and Viewers need the PIN to open it">' + icon("lock") + "PIN locked</span>" : ""; }
+  function lockedForMe(d) { return !!(d && d.locked && !isAdmin() && !(d.unlockedUntil && Date.parse(d.unlockedUntil) > Date.now())); }
+  function withOpen(d, fn) {
+    if (!lockedForMe(d)) return fn(d);
+    askPin(d).then(function (ok) { var x = ok && state ? byId(d.id) : null; if (x) { render(); fn(x); } });
+  }
+  function fileRef(f) { return { id: f.id, name: f.name, size: Number(f.size) || 0, type: f.type }; }
+  function applyUnlock(d, u) {
+    var files = u.files || [];
+    files.forEach(function (f) { if (f && f.id) FM[f.id] = f; });
+    d.notes = u.notes || "";
+    d.unlockedUntil = u.expires_at || "";
+    d.files = files.filter(function (f) { return !f.cycle; }).map(fileRef);
+    (d.history || []).forEach(function (h) { h.files = files.filter(function (f) { return f.cycle === h.cycle; }).map(fileRef); });
+  }
+  var pinDlg = $("x-pin"), pinCb = null, pinDoc = null;
+  function askPin(d) {
+    if (pinCb) pinEnd(false);
+    return new Promise(function (res) {
+      pinDoc = d; pinCb = res;
+      $("x-pin-h").textContent = "Enter PIN · " + d.code;
+      $("x-pin-msg").textContent = "“" + d.name + "” is locked. Enter its 4-digit PIN to open its details and files. It stays open for you for 15 minutes.";
+      $("x-pin-in").value = ""; $("x-pin-in").disabled = false; $("x-pin-ok").disabled = false; $("x-pin-err").textContent = "";
+      if (pinDlg.showModal) { if (!pinDlg.open) pinDlg.showModal(); } else pinDlg.setAttribute("open", "");
+      setTimeout(function () { $("x-pin-in").focus(); }, 30);
+    });
+  }
+  function pinEnd(v) {
+    var cb = pinCb; pinCb = null;
+    if (pinDlg.open) { if (pinDlg.close) pinDlg.close(); else pinDlg.removeAttribute("open"); }
+    if (cb) cb(v);
+  }
+  $("x-pin-in").addEventListener("input", function () { var v = this.value.replace(/[^0-9]/g, "").slice(0, 4); if (v !== this.value) this.value = v; $("x-pin-err").textContent = ""; });
+  $("x-pin-no").addEventListener("click", function () { pinEnd(false); });
+  pinDlg.addEventListener("close", function () { if (pinCb) pinEnd(false); });
+  $("x-pin-form").addEventListener("submit", function (e) {
+    e.preventDefault();
+    var pin = $("x-pin-in").value.trim(), d = pinDoc, btn = $("x-pin-ok"), er = $("x-pin-err");
+    if (!/^[0-9]{4}$/.test(pin)) { er.textContent = "Enter the 4 digits."; $("x-pin-in").focus(); return; }
+    btn.disabled = true; er.textContent = "Checking…";
+    APP.run("unlock", { id: d.id, pin: pin }).then(function (r) {
+      if (!r || r.outcome !== "saved") { btn.disabled = false; er.textContent = (r && r.refusal) || "Not allowed."; return; }
+      var u = r.unlock || {};
+      if (u.ok) { applyUnlock(d, u); pinEnd(true); return; }
+      er.textContent = u.error || "Wrong PIN.";
+      $("x-pin-in").value = "";
+      if (u.lockedOut) { $("x-pin-in").disabled = true; btn.disabled = true; }
+      else { btn.disabled = false; $("x-pin-in").focus(); }
+    }, function (e2) { btn.disabled = false; er.textContent = errOf(e2); });
+  });
+  function pinBox(d, ro) {
+    var box = $("x-m-pinbox"), st = $("x-m-pinstate"), row = $("x-m-pinrow"), inp = $("x-m-pin"), rm = $("x-m-pinrm");
+    inp.value = ""; rm.checked = false; rm.disabled = false;
+    var locked = !!(d && d.locked);
+    box.hidden = !locked && ro;
+    $("x-m-pinrm-wrap").hidden = !(locked && isAdmin() && !ro);
+    if (locked) {
+      st.textContent = isAdmin() ? "Locked with a PIN. Editors and Viewers must enter it to open the details and files; Admins open it without one. Type a new PIN to change it, or tick Remove PIN."
+        : "Locked with a PIN. Only an Admin can change or remove it.";
+      row.hidden = ro || !isAdmin();
+      inp.placeholder = "New PIN"; inp.setAttribute("aria-label", "New PIN, 4 digits (leave blank to keep the current PIN)");
+    } else {
+      st.textContent = "Optional: set a 4-digit PIN. Editors and Viewers will need it to open this document's details and files; Admins open it without one. Once set, only an Admin can change or remove it.";
+      row.hidden = ro;
+      inp.placeholder = "4 digits"; inp.setAttribute("aria-label", "Document PIN, 4 digits (optional)");
+    }
+  }
+  $("x-m-pin").addEventListener("input", function () { var v = this.value.replace(/[^0-9]/g, "").slice(0, 4); if (v !== this.value) this.value = v; if (v) $("x-m-pinrm").checked = false; });
+  $("x-m-pinrm").addEventListener("change", function () { if (this.checked) $("x-m-pin").value = ""; });
+  /* The record must be on the server before its PIN can be set: push any pending save, then wait for it. */
+  function flushSave() {
+    return new Promise(function (res) {
+      clearTimeout(sv.timer); sv.timer = null; pushSave();
+      var n = 0; (function w() { if ((!sv.busy && !sv.timer) || n++ > 100) res(); else setTimeout(w, 150); })();
+    });
+  }
+  function applyPin(d, pin) {
+    setSave("Saving PIN…", "busy");
+    flushSave().then(function () { return APP.run("set_pin", { id: d.id, pin: pin }); }).then(function (r) {
+      if (!r || r.outcome !== "saved") { setSave("PIN not saved", "off"); tell("PIN not saved", (r && r.refusal) || "Not allowed."); return; }
+      var x = byId(d.id) || d, was = x.locked;
+      x.locked = !!(r.pin && r.pin.locked);
+      x.unlockedUntil = x.locked && !isAdmin() ? new Date(Date.now() + 15 * 60000).toISOString() : "";
+      if (x.locked !== was || pin) log(label(x) + (x.locked ? (was ? " PIN changed" : " locked with a PIN") : " PIN lock removed"));
+      setSave("Saved ✓", "ok");
+      render();
+    }, function (e) { setSave("PIN not saved", "off"); tell("PIN not saved", errOf(e)); });
+  }
 
   /* ---------- audit day folder ---------- */
   function staged(id) { return state.audit.items.some(function (i) { return i.docId === id; }); }
@@ -2209,7 +2406,7 @@
     $("x-ar-count").textContent = all.length ? "Showing " + list.length + " of " + plural(all.length, "archived record") : "";
     $("x-ar-rows").xFill = list.map(function (d) {
       var files = d.files.concat.apply(d.files, (d.history || []).map(function (h) { return h.files || []; }));
-      return '<tr data-id="' + esc(d.id) + '">' + td("Code", codeBtn(d)) + '<th scope="row">' + esc(d.name) + "<small>" + esc(d.cat) + "</small></th>" +
+      return '<tr data-id="' + esc(d.id) + '">' + td("Code", codeBtn(d)) + '<th scope="row">' + esc(d.name) + "<small>" + esc(d.cat) + "</small>" + lockTag(d) + "</th>" +
         td("Batch / lot", esc(d.batch || "—")) + td("Expiry / best-before", '<span class="x-nowrap">' + fmt(d.expiry) + "</span>") +
         td("Retain until", '<span class="x-nowrap">' + fmt(retainOf(d)) + "</span>") + td("Retention", rtChip(d)) +
         td("Files", '<div class="x-files">' + (files.length ? files.map(fileItem).join("") : '<span class="muted">No files</span>') + "</div>") +
@@ -2236,7 +2433,7 @@
       return "<tr>" + td("Code", codeBtn(d)) + '<th scope="row">' + esc(d.name) + "<small>" + esc(d.cat) + "</small></th>" + td("Batch / lot", esc(d.batch || "—")) +
         td("Expiry / best-before", '<span class="x-nowrap">' + fmt(d.expiry) + "</span>") + td("Date of sale", '<span class="x-nowrap">' + fmt(d.sale) + "</span>") +
         td("Retain until", '<span class="x-nowrap">' + (r ? fmt(r) + (left >= 0 ? " · " + plural(left, "day") + " left" : "") : "Retention date needed") + "</span>") + td("Status", rtChip(d)) + "</tr>";
-    }).join("") || '<tr><td colspan="7" class="x-empty">No records match.</td></tr>';
+    }).join("") || '<tr><td colspan="7" class="x-empty">' + (state.docs.length ? "No records match." : "No records yet.") + "</td></tr>";
     $("x-rt-val").textContent = RT ? rtWhen(RT.validation) : "—";
     $("x-rt-bak").textContent = RT ? rtWhen(RT.backup) : "—";
   }
