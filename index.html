@@ -1,0 +1,2353 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>QA Document Control · Meats 'R' Us</title>
+    <link rel="icon" type="image/png" href="mru-favicon.png" />
+    <link rel="apple-touch-icon" href="mru-favicon.png" />
+    <meta name="robots" content="noindex, nofollow" />
+    <meta name="referrer" content="no-referrer" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      rel="stylesheet"
+      href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&family=Geist+Mono:wght@400&display=swap"
+    />
+    <link rel="stylesheet" href="hark.css" />
+    <link rel="stylesheet" href="hark-hero.css" />
+    <link rel="stylesheet" href="hark-charts.css" />
+    <style>
+      :root {
+        --page-max: 1360px;
+        --x-brand: #0A2463; --x-brand-2: #081C4F; --x-blue: #1E6FE0; --x-edge: #2D8CFF; --x-ink: #0B0F1A;
+        --x-accent: light-dark(#1E6FE0, #6FA8FF); --x-head: light-dark(#0A2463, #DCE7FA);
+        --x-line: light-dark(#D7E0EC, #2A3550);
+        --x-surface: light-dark(#ffffff, #161D2E);
+        --x-bg: light-dark(#F3F6FB, #0E1422);
+        --x-shadow: 0 1px 2px light-dark(#0A246312, #0000), 0 10px 30px light-dark(#0A24630d, #0000);
+        --x-s-done: light-dark(#2E7D32, #5cb860); --x-s-ip: light-dark(#E07800, #ffa040); --x-s-ns: light-dark(#7a7a80, #9a9aa0);
+        --x-s-nr: light-dark(#1565C0, #5e9ef0); --x-s-od: light-dark(#D32F2F, #f2605c);
+        --x-p-crit: #C62828; --x-p-high: #EF6C00; --x-p-norm: #607D8B;
+        --x-k-total: light-dark(#1E6FE0, #6FA8FF); --x-k-crit: light-dark(#0A2463, #9DC2FF);
+      }
+      body { background: var(--x-bg); color: light-dark(var(--x-ink), var(--text-primary)); }
+      .x-ic { width: 20px; height: 20px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+      .x-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+      .x-panel { background: var(--x-surface); border: 1px solid var(--x-line); border-radius: var(--r-l); box-shadow: var(--x-shadow); padding: 20px 22px; min-width: 0; }
+      .x-panel__h { display: flex; align-items: center; gap: 10px; font: var(--type-body-strong); margin-bottom: 14px; }
+      .x-panel__h small { margin-left: auto; font: var(--type-caption); color: var(--text-secondary); }
+      .x-panel__h .x-ic { color: var(--x-accent); }
+
+      /* inputs and buttons */
+      .x-input {
+        min-height: 36px; padding: 6px 12px; border: 1px solid var(--stroke-primary); border-radius: var(--r-s);
+        background: var(--x-surface); color: var(--text-primary); font: var(--type-small); max-width: 100%;
+      }
+      .x-input:focus-visible { outline: 2px solid var(--x-accent); outline-offset: 1px; }
+      @media (pointer: coarse), (max-width: 599px) { .x-input { min-height: var(--tap); font-size: 16px; } }
+      button.btn, label.btn { cursor: pointer; }
+      .btn .x-ic { width: 15px; height: 15px; margin-right: 4px; vertical-align: -3px; }
+      .x-primary {
+        display: inline-flex; align-items: center; gap: 6px; min-height: 30px; padding: 5px 14px; border: 0;
+        border-radius: var(--r-s); background: var(--x-brand); color: #fff; font: var(--type-tag); cursor: pointer;
+        box-shadow: inset 0 -2px 0 var(--x-edge);
+      }
+      .x-primary .x-ic { width: 15px; height: 15px; }
+      .x-primary:hover { background: var(--x-blue); }
+      .x-primary:focus-visible { outline: 2px solid var(--x-accent); outline-offset: 2px; }
+      @media (pointer: coarse), (max-width: 599px) { .x-primary { min-height: var(--tap); padding-inline: 16px; } }
+
+      /* brand header */
+      .x-brand {
+        position: relative; display: flex; flex-wrap: wrap; align-items: center; gap: 18px 28px; padding: 22px 26px;
+        border-radius: var(--r-xl); color: #fff; overflow: hidden; background-color: #0A2463;
+        background-image: radial-gradient(120% 140% at 100% 0%, #1E6FE073 0%, transparent 55%), linear-gradient(135deg, #0A2463 0%, #081C4F 100%);
+        box-shadow: 0 14px 40px #0A246340, inset 0 -5px 0 var(--x-ink);
+      }
+      .x-brand__id { display: flex; align-items: center; gap: 16px; flex: 1 1 380px; min-width: 0; }
+      .x-brand__logo { flex: none; width: 112px; }
+      .x-brand__logo img { display: block; width: 100%; height: auto; filter: drop-shadow(0 2px 6px #0000004d); }
+      .x-brand h1 { font: var(--weight-bold) clamp(22px, 2.6vw, 30px)/1.15 var(--sans); letter-spacing: -0.01em; }
+      .x-brand__sub { margin-top: 4px; font: var(--type-small); color: #D6E2F7; }
+      .x-brand__sub b { color: #8FC1FF; font-weight: var(--weight-medium); }
+      .x-savest { margin-top: 6px; font: var(--type-caption); color: #D6E2F7; }
+      .x-savest[data-s="off"] { color: #FFC266; }
+      .x-insp { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 20px; padding: 14px 18px; border-radius: var(--r-m); background: #12307A; border: 1px solid #2D8CFF4d; }
+      .x-insp__days { display: grid; gap: 2px; }
+      .x-insp__days span { font: var(--type-caption); color: #D6E2F7; text-transform: uppercase; letter-spacing: 0.06em; }
+      .x-insp__days b { font: var(--weight-bold) 30px/1 var(--sans); color: #8FC1FF; font-variant-numeric: tabular-nums; }
+      .x-insp__when { display: grid; gap: 6px; font: var(--type-caption); color: #D6E2F7; }
+      .x-insp__when strong { font: var(--type-label); color: #fff; }
+      .x-insp .x-input { background: #F3F6FB; color: var(--x-ink); border-color: transparent; color-scheme: light; }
+
+      /* nav: one screen per tab */
+      header.nav { --mat-inverse: color-mix(in srgb, #0A2463 95%, transparent); --fill-segment: #061A4A; --text-secondary-on: #C9D8F2; --text-primary-on: #fff; border-color: #0B0F1A; }
+      header.nav .seg a[data-for], .foot nav a[data-for] { display: inline-flex !important; align-items: center; }
+      header.nav .seg a:hover { color: #fff; background: #2D8CFF33; }
+      header.nav .seg a[aria-current], header.nav .seg a[data-x-on] { background: transparent; color: var(--text-secondary-on); }
+      header.nav .seg a[data-x-on] { background: var(--x-blue); color: #fff; box-shadow: inset 0 -2px 0 var(--x-edge); }
+      header.nav .seg a:focus-visible { outline: 2px solid var(--x-edge); outline-offset: -2px; }
+      .foot nav a[data-x-on] { color: var(--x-accent); font-weight: var(--weight-medium); }
+      body:not(.x-r-admin) a[data-for="users"], body:not(.x-r-admin) a[data-for="access"],
+      body:not(.x-r-admin):not(.x-r-editor) a[data-for="audit"] { display: none !important; }
+      @media (max-width: 760px) { header.nav { justify-self: stretch; } header.nav .seg { flex: 1 1 auto; scroll-snap-type: x proximity; } header.nav .seg a { scroll-snap-align: start; } }
+      .x-sh { display: flex; align-items: flex-start; gap: 14px; }
+      .x-sh__ic { display: grid; place-items: center; flex: none; width: 48px; height: 48px; border-radius: var(--r-s); background: var(--x-brand); color: #fff; box-shadow: inset 0 -3px 0 var(--x-blue); }
+      .x-sh__ic .x-ic { width: 24px; height: 24px; }
+      .x-sh .head { min-width: 0; }
+      .x-sh h2 { color: var(--x-head); }
+      .x-sh h2:focus { outline: none; }
+      .x-panel > .fineprint:first-child, .x-panel__h + .fineprint { margin-bottom: 12px; }
+      @media (max-width: 599px) { .x-sh__ic { width: 40px; height: 40px; } }
+
+      /* KPI cards */
+      .x-kpis { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 180px), 1fr)); gap: 12px; }
+      .x-kpi {
+        --c: var(--x-k-total); position: relative; display: grid; gap: 6px; align-content: start; text-align: left; padding: 16px 18px 16px 20px;
+        border: 1px solid var(--stroke-secondary); border-radius: var(--r-m); background: var(--x-surface); color: var(--text-primary);
+        box-shadow: var(--x-shadow); font: var(--type-small); cursor: pointer; overflow: hidden;
+      }
+      .x-kpi::before { content: ""; position: absolute; inset: 0 auto 0 0; width: 5px; background: var(--c); }
+      .x-kpi:hover { background: color-mix(in srgb, var(--c) 6%, var(--x-surface)); }
+      .x-kpi[aria-pressed="true"] { box-shadow: inset 0 0 0 2px var(--c), var(--x-shadow); }
+      .x-kpi__top { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+      .x-kpi__label { font: var(--type-label); color: var(--text-secondary); }
+      .x-kpi__ic { display: grid; place-items: center; width: 34px; height: 34px; border-radius: 10px; background: color-mix(in srgb, var(--c) 14%, transparent); color: var(--c); }
+      .x-kpi__fig { font: var(--weight-bold) 32px/1.05 var(--sans); font-variant-numeric: tabular-nums; color: var(--text-primary); }
+      .x-kpi__sub { font: var(--type-caption); color: var(--text-secondary); }
+      .x-kpi__sub b { color: color-mix(in srgb, var(--c) 58%, var(--text-primary)); font-weight: var(--weight-bold); }
+
+      /* overview grid */
+      .x-ov { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; }
+      @media (max-width: 1080px) { .x-ov { grid-template-columns: repeat(2, minmax(0, 1fr)); } .x-ov > :last-child { grid-column: 1 / -1; } }
+      @media (max-width: 700px) { .x-ov { grid-template-columns: minmax(0, 1fr); } }
+      .x-ringrow { display: flex; align-items: center; gap: 20px; flex-wrap: wrap; }
+      .x-ring { position: relative; width: 150px; height: 150px; flex: none; }
+      .x-ring svg { width: 100%; height: 100%; transform: rotate(-90deg); }
+      .x-ring circle { fill: none; stroke-width: 13; }
+      .x-ring .x-trk { stroke: var(--fill-tertiary); }
+      .x-ring .x-val { stroke: url(#x-ring-grad); stroke-linecap: round; transition: stroke-dashoffset 600ms var(--ease-out); }
+      .x-ring.is-full .x-val { stroke: var(--x-s-done); }
+      .x-ring__fig { position: absolute; inset: 0; display: grid; place-content: center; text-align: center; gap: 2px; }
+      .x-ring__fig b { font: var(--weight-bold) 34px/1 var(--sans); font-variant-numeric: tabular-nums; }
+      .x-ring__fig span { font: var(--type-caption); color: var(--text-secondary); }
+      @media (prefers-reduced-motion: reduce) { .x-ring .x-val { transition: none; } }
+      .x-prio { flex: 1 1 160px; display: grid; gap: 12px; margin: 0; }
+      .x-prio div { display: grid; gap: 5px; }
+      .x-prio dt { display: flex; justify-content: space-between; font: var(--type-caption); color: var(--text-secondary); }
+      .x-prio dt b { color: var(--text-primary); font-weight: var(--weight-bold); }
+      .x-prio dd { margin: 0; }
+      .x-lead { margin-top: 16px; padding-top: 14px; border-top: 1px solid var(--stroke-secondary); font: var(--type-small); color: var(--text-secondary); }
+      .x-lead strong { color: var(--text-primary); }
+
+      /* bars */
+      .x-bar { --c: var(--x-accent); height: 7px; border-radius: var(--r-pill); background: var(--fill-tertiary); overflow: hidden; }
+      .x-bar > span { display: block; height: 100%; border-radius: inherit; background: var(--c); }
+      .x-bar.is-full > span { background: var(--x-s-done); }
+
+      /* due-soon and gaps lists */
+      .x-list { list-style: none; margin: 0; padding: 0; display: grid; }
+      .x-list li { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 4px 12px; align-items: center; padding: 10px 0; border-bottom: 1px solid var(--stroke-secondary); }
+      .x-list li:last-child { border-bottom: 0; }
+      .x-list__name { font: var(--type-small); min-width: 0; }
+      .x-list__name small { display: block; color: var(--text-secondary); font-size: var(--size-caption); }
+      .x-list .x-comp { min-width: 120px; }
+      .x-more { margin-top: 12px; display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; font: var(--type-caption); color: var(--text-secondary); }
+
+      /* codes, pills */
+      .x-code {
+        --c: var(--x-accent); display: inline-flex; align-items: center; min-height: 26px; padding: 2px 8px; border: 1px solid color-mix(in srgb, var(--c) 40%, transparent);
+        border-radius: 8px; background: color-mix(in srgb, var(--c) 9%, transparent); color: color-mix(in srgb, var(--c) 70%, var(--text-primary));
+        font: 500 12px/1.2 "Geist Mono", ui-monospace, monospace; white-space: nowrap; cursor: pointer; text-decoration: none;
+      }
+      .x-code:hover { background: color-mix(in srgb, var(--c) 18%, transparent); }
+      @media (pointer: coarse), (max-width: 599px) { .x-code { min-height: var(--tap); min-width: var(--tap); padding-inline: 10px; } }
+      .x-st, .x-pr, .x-od, .x-mini {
+        --c: var(--x-s-ns); display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px 4px 8px; border-radius: var(--r-pill);
+        font: var(--type-tag); white-space: nowrap; background: color-mix(in srgb, var(--c) 14%, transparent); color: color-mix(in srgb, var(--c) 62%, var(--text-primary));
+      }
+      .x-st::before, .x-od::before, .x-mini::before { content: ""; width: 7px; height: 7px; border-radius: 50%; flex: none; background: var(--c); }
+      .x-st[data-s="ns"]::before { background: none; box-shadow: inset 0 0 0 1.5px var(--c); }
+      .x-st[data-s="ip"] { --c: var(--x-s-ip); }
+      .x-st[data-s="done"] { --c: var(--x-s-done); }
+      .x-st[data-s="nr"] { --c: var(--x-s-nr); }
+      .x-od, .x-mini--od { --c: var(--x-s-od); }
+      .x-mini--done { --c: var(--x-s-done); }
+      .x-pr svg { width: 12px; height: 12px; fill: currentColor; stroke: none; }
+      .x-pr[data-p="Critical"] { --c: var(--x-p-crit); background: var(--x-p-crit); color: #fff; }
+      .x-pr[data-p="High"] { --c: var(--x-p-high); }
+      .x-pr[data-p="Normal"] { --c: var(--x-p-norm); }
+      .x-catlabel { display: inline-flex; align-items: center; gap: 8px; font: var(--type-small); }
+      .x-catlabel i { width: 10px; height: 10px; border-radius: 3px; background: var(--c); flex: none; }
+
+      /* category holders */
+      .x-cats { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 250px), 1fr)); gap: 14px; }
+      .x-cat {
+        display: grid; grid-template-rows: auto 1fr; text-align: left; padding: 0; border: 0; border-radius: var(--r-m); overflow: hidden;
+        background: color-mix(in srgb, var(--c) 8%, var(--x-surface)); color: var(--text-primary); font: var(--type-small); cursor: pointer;
+        box-shadow: var(--x-shadow), inset 0 0 0 1px color-mix(in srgb, var(--c) 22%, transparent); transition: transform var(--dur-quick) var(--ease-out);
+      }
+      .x-cat:hover { transform: translateY(-2px); }
+      @media (prefers-reduced-motion: reduce) { .x-cat { transition: none; } .x-cat:hover { transform: none; } }
+      .x-cat[aria-pressed="true"] { box-shadow: 0 0 0 3px var(--c), var(--x-shadow); }
+      .x-cat__head {
+        display: flex; align-items: center; gap: 12px; padding: 14px 16px; color: #fff; background-color: color-mix(in srgb, var(--cd) 72%, #0A2463);
+        background-image: linear-gradient(135deg, color-mix(in srgb, var(--c) 80%, #0A2463), color-mix(in srgb, var(--cd) 68%, #0A2463)); box-shadow: inset 0 -3px 0 #0B0F1A40;
+      }
+      .x-cat__ic { display: grid; place-items: center; width: 38px; height: 38px; border-radius: 11px; background: #ffffff2b; }
+      .x-cat__ic .x-ic { width: 22px; height: 22px; }
+      .x-cat__code { font: 500 12px/1.2 "Geist Mono", ui-monospace, monospace; letter-spacing: 0.06em; opacity: 0.95; }
+      .x-cat__pct { margin-left: auto; font: var(--weight-bold) 26px/1 var(--sans); font-variant-numeric: tabular-nums; }
+      .x-cat__body { display: grid; gap: 10px; align-content: start; padding: 14px 16px 16px; }
+      .x-cat__name { font: var(--type-label); }
+      .x-cat__meta { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; font: var(--type-caption); color: var(--text-secondary); }
+      .x-cat__meta > span:first-child { margin-right: 4px; }
+
+      /* toolbar */
+      .x-tools { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+      .x-tools .x-search { flex: 1 1 240px; }
+      @media (max-width: 599px) { .x-tools select { flex: 1 1 140px; } }
+      .x-bar-row { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; justify-content: space-between; margin: 14px 0 6px; }
+      .x-count { font: var(--type-small); color: var(--text-secondary); }
+
+      /* tracker */
+      @media (min-width: 600px) { .x-tracker table { min-width: 1340px; } }
+      .x-tracker thead th { white-space: nowrap; }
+      .x-tracker tbody th { min-width: 220px; }
+      .x-tracker tr.x-late > td:first-child { box-shadow: inset 3px 0 0 var(--x-s-od); padding-left: 10px; }
+      .x-tracker td { vertical-align: middle; }
+      .x-comp { --c: var(--x-accent); display: flex; align-items: center; gap: 8px; min-width: 110px; font-weight: var(--weight-bold); font-variant-numeric: tabular-nums; }
+      .x-comp .x-bar { flex: 1 1 64px; }
+      .x-files { display: grid; gap: 6px; justify-items: start; min-width: 140px; }
+      .x-file { display: flex; flex-wrap: wrap; gap: 2px 8px; align-items: baseline; font: var(--type-small); }
+      .x-file small { display: inline; margin: 0; }
+      .x-acts { display: flex; gap: 6px; flex-wrap: wrap; }
+      .x-nowrap { white-space: nowrap; }
+      .x-empty { padding: 32px 0; text-align: center; color: var(--text-secondary); }
+      th .x-od { margin-top: 6px; }
+      @media (max-width: 599px) {
+        .x-tracker tbody tr > th { order: -1; }
+        .x-tracker tr.x-late { box-shadow: inset 3px 0 0 var(--x-s-od); padding-left: 12px; }
+        .x-tracker tr.x-late > td:first-child { box-shadow: none; padding-left: 0; }
+        .x-tracker tbody td[data-label="Actions"], .x-tracker tbody td[data-label="File"], .x-tracker tbody td[data-label="Completion"] { flex: 1 0 100%; }
+      }
+
+      /* categories + pack layout */
+      .x-two { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); gap: 16px; align-items: start; }
+      @media (max-width: 960px) { .x-two { grid-template-columns: minmax(0, 1fr); } }
+      .x-stack { display: grid; gap: 16px; }
+      .x-backup { display: grid; gap: 12px; }
+      .x-backup .links { margin: 0; }
+      .x-note { padding: 12px 14px; border: 1.5px dashed color-mix(in srgb, var(--x-accent) 55%, transparent); border-radius: var(--r-s); background: color-mix(in srgb, var(--x-accent) 8%, transparent); font: var(--type-small); }
+      .x-pack-p { font: var(--type-small); color: var(--text-secondary); margin-bottom: 12px; }
+
+      /* modal */
+      .x-modal {
+        width: min(620px, calc(100vw - 24px)); max-height: calc(100dvh - 24px); padding: 0; border: 1px solid var(--stroke-primary);
+        border-radius: var(--r-l); background: var(--x-surface); color: var(--text-primary); box-shadow: var(--hark-shadow);
+      }
+      .x-modal::backdrop { background: #0B0F1Ab3; }
+      .x-modal form { display: grid; gap: 14px; padding: 0 24px 24px; }
+      .x-modal__bar { margin: 0 -24px; padding: 16px 24px; background-color: #0A2463; background-image: linear-gradient(135deg, #0A2463, #081C4F); color: #fff; box-shadow: inset 0 -4px 0 var(--x-ink); }
+      .x-modal h2 { font: var(--type-heading); }
+      .x-field { display: grid; gap: 6px; font: var(--type-label); }
+      .x-field .x-input { width: 100%; }
+      .x-field textarea.x-input { min-height: 72px; resize: vertical; }
+      .x-grid2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
+      @media (max-width: 520px) { .x-grid2 { grid-template-columns: minmax(0, 1fr); } }
+      .x-range { width: 100%; accent-color: var(--x-blue); min-height: var(--tap); }
+      .x-mfiles { display: grid; gap: 6px; margin: 0; padding: 0; list-style: none; font: var(--type-small); }
+      .x-mfiles li { display: flex; justify-content: space-between; gap: 8px; align-items: center; padding: 6px 0; border-bottom: 1px solid var(--stroke-secondary); }
+      .x-modal__foot { display: flex; justify-content: flex-end; gap: 8px; flex-wrap: wrap; padding-top: 4px; }
+      .x-err { color: var(--x-s-od); font: var(--type-caption); }
+
+      /* audit day folder */
+      .x-mini--audit { --c: var(--x-accent); }
+      th .x-mini { margin-top: 6px; }
+      .x-navbadge { display: inline-grid; place-items: center; min-width: 20px; height: 20px; padding: 0 6px; margin-left: 6px; border-radius: var(--r-pill); background: var(--x-blue); color: #fff; font: var(--type-tag); font-variant-numeric: tabular-nums; }
+      a[data-x-on] .x-navbadge { background: #fff; color: #0A2463; }
+      .x-chk { display: inline-flex; align-items: center; gap: 8px; min-height: var(--tap); font: var(--type-small); white-space: nowrap; cursor: pointer; }
+      .x-chk input, .x-sel { width: 18px; height: 18px; accent-color: var(--x-blue); cursor: pointer; }
+      .x-afhead { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1.5fr) minmax(0, 1fr); gap: 14px; }
+      @media (max-width: 700px) { .x-afhead { grid-template-columns: minmax(0, 1fr); } }
+      .x-agroup { --c: var(--x-accent); margin-top: 18px; padding-left: 14px; border-left: 5px solid var(--c); }
+      .x-agroup__h { display: flex; justify-content: space-between; gap: 8px; font: var(--type-label); }
+      .x-agroup__h small { font: var(--type-caption); color: var(--text-secondary); }
+      .x-list li.x-aitem { grid-template-columns: auto minmax(0, 1.3fr) auto minmax(160px, 1fr) auto; }
+      @media (max-width: 900px) { .x-list li.x-aitem { grid-template-columns: auto minmax(0, 1fr); } .x-aitem > :nth-child(n+3) { grid-column: 1 / -1; } }
+      .x-aitem .x-input { width: 100%; }
+      .x-confirm { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin-bottom: 8px; }
+      .x-list.x-hist li { display: block; }
+      .x-hist summary { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; min-height: var(--tap); font: var(--type-small); cursor: pointer; }
+      .x-hist summary small { color: var(--text-secondary); font: var(--type-caption); }
+      .x-hist ul { margin: 6px 0 4px 18px; display: grid; gap: 6px; font: var(--type-small); }
+      .x-banner { margin-bottom: 16px; }
+      .x-banner__x { margin-left: auto; }
+      .x-today { margin-top: 16px; }
+      .x-list li.x-tday { grid-template-columns: auto minmax(0, 1fr) auto auto; }
+      .x-pcts { display: flex; flex-wrap: wrap; gap: 6px; }
+      .x-pcts .btn[aria-pressed="true"] { background: var(--x-brand); color: #fff; border-color: var(--x-brand); }
+      @media (max-width: 700px) { .x-list li.x-tday { grid-template-columns: auto minmax(0, 1fr); } .x-tday > :nth-child(n+3) { grid-column: 1 / -1; } }
+      .x-mfiles li.x-mhist { display: block; }
+      .x-mhist small { display: block; color: var(--text-secondary); font: var(--type-caption); }
+      .x-present { position: fixed; inset: 0; z-index: 1000; display: grid; grid-template-rows: auto minmax(0, 1fr); background: var(--x-bg); color: var(--text-primary); }
+      .x-present[hidden] { display: none; }
+      .x-present__bar { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 16px; padding: 10px var(--gutter); background: var(--x-surface); border-top: 5px solid var(--x-brand); border-bottom: 3px solid var(--x-blue); }
+      .x-present__bar img { width: 64px; height: auto; }
+      .x-present__bar strong { font: var(--type-label); font-weight: var(--weight-bold); color: var(--x-head); }
+      .x-present__in h2 { color: var(--x-head); }
+      .x-present__bar p { margin-right: auto; font: var(--type-label); }
+      .x-present__bar .links { margin: 0; }
+      .x-present__body { overflow: auto; padding: 24px var(--gutter) 48px; }
+      .x-present__in { display: grid; gap: 16px; max-width: 1100px; margin: 0 auto; }
+      .x-present__in h2 { font: var(--type-title); }
+      .x-pmeta { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 12px; margin: 0; }
+      .x-pmeta dt { font: var(--type-caption); color: var(--text-secondary); }
+      .x-pmeta dd { margin: 2px 0 0; font: var(--type-label); }
+      .x-pfiles { display: grid; gap: 14px; }
+      .x-pfiles img { display: block; max-width: 100%; max-height: 70vh; border-radius: var(--r-m); border: 1px solid var(--stroke-secondary); }
+      .x-pfiles iframe { width: 100%; height: 75vh; border: 1px solid var(--stroke-secondary); border-radius: var(--r-m); background: #fff; }
+
+      /* print */
+      #x-print { display: none; }
+      @media print {
+        :root { color-scheme: light; }
+        body { background: #fff; }
+        .page, .x-modal, .x-present { display: none !important; }
+        #x-print { display: block; padding: 0; font: var(--type-small); color: #1d1d1f; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+        .x-ph { display: flex; align-items: center; gap: 16px; padding-bottom: 12px; border-bottom: 4px solid #0A2463; box-shadow: 0 2px 0 #1E6FE0; }
+        .x-ph img { width: 90px; height: auto; }
+        .x-ph h1 { font: var(--weight-bold) 22px/1.2 var(--sans); color: #0A2463; }
+        .x-ph p { font: var(--type-caption); color: #444; margin-top: 2px; }
+        #x-print h2 { font: var(--weight-bold) 15px/1.3 var(--sans); margin: 20px 0 6px; padding: 6px 10px; border-left: 6px solid var(--c); background: color-mix(in srgb, var(--c) 10%, #fff); break-after: avoid; }
+        #x-print table { width: 100%; border-collapse: collapse; font: var(--type-caption); }
+        #x-print th, #x-print td { padding: 5px 7px; border-bottom: 1px solid #CFD8E6; text-align: left; vertical-align: top; }
+        #x-print thead th { font-weight: var(--weight-bold); }
+        #x-print tr { break-inside: avoid; }
+        #x-print .x-box { font-size: 14px; }
+        #x-print .x-sign { margin-top: 28px; display: flex; gap: 40px; font: var(--type-caption); }
+      }
+
+      /* access control */
+      .x-lock { display: none; min-height: 100vh; place-items: center; padding: 24px var(--gutter); }
+      .x-locked .x-lock { display: grid; }
+      .x-locked .page, .x-locked .x-modal, .x-locked .x-present { display: none !important; }
+      .x-lock__card { width: min(460px, 100%); overflow: hidden; padding: 0; text-align: center; }
+      .x-lock__top { padding: 28px 24px 22px; color: #fff; background-color: #0A2463; background-image: radial-gradient(120% 140% at 100% 0%, #1E6FE073 0%, transparent 55%), linear-gradient(135deg, #0A2463, #081C4F); box-shadow: inset 0 -5px 0 var(--x-ink); }
+      .x-lock__top .x-brand__logo { margin: 0 auto 14px; }
+      .x-lock__top h1 { font: var(--type-heading); }
+      .x-lock__top p { margin-top: 4px; font: var(--type-small); color: #D6E2F7; }
+      .x-lock__body { display: grid; gap: 12px; padding: 22px 24px 26px; font: var(--type-body); }
+      .x-lock__body strong { font: var(--type-heading); }
+      .x-lock__row { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; }
+      .x-who { margin-top: 2px; font: var(--type-caption); color: #D6E2F7; }
+      .x-who b { color: #8FC1FF; font-weight: var(--weight-medium); }
+      .x-r-viewer #x-add, .x-r-viewer #x-bulk, .x-r-viewer .x-sel, .x-r-viewer .x-tracker th:first-child, .x-r-viewer .x-tracker td:first-child,
+      .x-r-viewer [data-act="attach"], .x-r-viewer [data-act="audit"], .x-r-viewer [data-act="done"], .x-r-viewer [data-act="del"],
+      .x-r-viewer .x-pcts, .x-r-viewer #x-m-save, .x-r-viewer #x-m-upload, .x-r-viewer #x-m-limits, .x-r-viewer [data-rm], .x-r-editor [data-rm],
+      .x-r-editor [data-act="del"], .x-r-viewer label[for="x-load"], .x-r-editor label[for="x-load"] { display: none !important; }
+
+      /* secure file storage */
+      .x-flink { display: inline; padding: 0; border: 0; background: none; color: var(--text-primary); font: inherit; text-decoration: underline; text-decoration-color: var(--stroke-primary); text-underline-offset: 3px; cursor: pointer; }
+      .x-flink:hover { text-decoration-color: currentColor; }
+      .x-flink, .page a.link { color: var(--x-accent); text-decoration-color: color-mix(in srgb, var(--x-accent) 45%, transparent); }
+      .x-flink:hover, .page a.link:hover { color: light-dark(#0A2463, #9DC2FF); }
+      .x-flink:disabled { color: var(--text-secondary); cursor: progress; }
+      .x-flink:focus-visible { outline: 2px solid var(--x-accent); outline-offset: 2px; border-radius: 2px; }
+      @media (pointer: coarse), (max-width: 599px) { .x-flink { min-height: var(--tap); } }
+      .x-fitem { display: grid; gap: 2px; }
+      .x-fitem__top { display: flex; flex-wrap: wrap; gap: 2px 10px; align-items: baseline; font: var(--type-small); }
+      .x-fitem__top b { font-weight: var(--weight-medium); overflow-wrap: anywhere; }
+      .x-fmeta { font: var(--type-caption); color: var(--text-secondary); }
+      .x-mfiles li .x-fitem { flex: 1 1 auto; min-width: 0; }
+      .x-upl { position: fixed; right: 16px; bottom: 16px; z-index: 1001; width: min(360px, calc(100vw - 32px)); display: grid; gap: 10px; padding: 14px 16px; border: 1px solid var(--stroke-primary); border-radius: var(--r-m); background: var(--x-surface); box-shadow: var(--hark-shadow); }
+      .x-upl[hidden] { display: none; }
+      .x-xfer { display: grid; gap: 4px; }
+      .x-xfer:empty { display: none; }
+      .x-xfer__row { display: grid; gap: 4px; font: var(--type-caption); }
+      .x-xfer__row b { font: var(--type-small); font-weight: var(--weight-medium); overflow-wrap: anywhere; }
+      .x-xfer__row[data-s="err"] span { color: var(--x-s-od); }
+      .x-xfer__row[data-s="ok"] .x-bar > span { background: var(--x-s-done); }
+      .x-modal--wide { width: min(980px, calc(100vw - 24px)); }
+      .x-modal--sm { width: min(440px, calc(100vw - 24px)); }
+      .x-modal__in { display: grid; gap: 14px; padding: 0 24px 24px; }
+      .x-modal__in p { font: var(--type-body); }
+      .x-view { display: grid; place-items: center; min-height: 120px; }
+      .x-view img { display: block; max-width: 100%; max-height: 70vh; border-radius: var(--r-m); border: 1px solid var(--stroke-secondary); }
+      .x-view iframe { width: 100%; height: 70vh; border: 1px solid var(--stroke-secondary); border-radius: var(--r-m); background: #fff; }
+      .x-danger { background: var(--x-s-od); box-shadow: none; }
+      .x-danger:hover { background: color-mix(in srgb, var(--x-s-od) 82%, #000); }
+      .x-users { display: grid; gap: 16px; }
+      .x-users__add { display: flex; flex-wrap: wrap; gap: 10px; align-items: end; }
+      .x-users__add .x-field { flex: 1 1 220px; }
+      .x-users table td .x-input { min-width: 110px; }
+      .x-users .x-acts { display: flex; flex-wrap: wrap; gap: 6px; }
+      .x-msg { font: var(--type-small); color: var(--text-secondary); min-height: 1.4em; }
+      .x-msg[data-s="err"] { color: var(--x-s-od); }
+      .x-auth { display: grid; gap: 10px; text-align: left; }
+      .x-auth[hidden] { display: none; }
+      .x-auth label { display: grid; gap: 4px; font: var(--type-small); color: var(--text-secondary); }
+      .x-auth .x-input { width: 100%; }
+      .x-auth .x-primary { width: 100%; justify-content: center; }
+      .x-auth__links { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px; font: var(--type-small); }
+      .x-auth__links button { background: none; border: 0; padding: 0; color: var(--x-blue); cursor: pointer; font: inherit; text-decoration: underline; }
+      .x-lock__acts { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; }
+      .x-lock__acts[hidden] { display: none; }
+      .x-out { margin-left: 8px; background: none; border: 1px solid #8FC1FF66; color: #D6E2F7; border-radius: 999px; padding: 1px 10px; font: var(--type-caption); cursor: pointer; }
+      .x-out:hover { background: #ffffff1a; }
+    </style>
+  </head>
+  <body class="x-locked">
+    <div class="x-lock" id="x-lock">
+      <div class="x-panel x-lock__card" role="region" aria-label="Sign in">
+        <div class="x-lock__top">
+          <div class="x-brand__logo"><img src="mru-logo.png" alt="Meats 'R' Us Quality Assurance" width="240" height="202" /></div>
+          <h1>Meats R Us QA Document Control</h1>
+          <p>Authorised personnel only</p>
+        </div>
+        <div class="x-lock__body" id="x-lock-body" aria-live="polite">
+          <strong id="x-lock-h">Checking your access…</strong>
+          <p id="x-lock-msg"></p>
+          <form class="x-auth" id="x-auth-in" hidden novalidate>
+            <label>Email <input class="x-input" id="x-in-email" type="email" autocomplete="username" required /></label>
+            <label>Password <input class="x-input" id="x-in-pass" type="password" autocomplete="current-password" required /></label>
+            <button class="x-primary" type="submit" id="x-in-btn">Sign in</button>
+            <div class="x-auth__links"><button type="button" data-go="up">Create an account</button><button type="button" data-go="forgot">Forgot password?</button></div>
+          </form>
+          <form class="x-auth" id="x-auth-up" hidden novalidate>
+            <label>Full name <input class="x-input" id="x-up-name" type="text" autocomplete="name" required /></label>
+            <label>Work email <input class="x-input" id="x-up-email" type="email" autocomplete="email" required /></label>
+            <label>Password (at least 8 characters) <input class="x-input" id="x-up-pass" type="password" autocomplete="new-password" minlength="8" required /></label>
+            <label>Confirm password <input class="x-input" id="x-up-pass2" type="password" autocomplete="new-password" minlength="8" required /></label>
+            <button class="x-primary" type="submit" id="x-up-btn">Create account</button>
+            <div class="x-auth__links"><button type="button" data-go="in">I already have an account</button></div>
+          </form>
+          <form class="x-auth" id="x-auth-forgot" hidden novalidate>
+            <label>Email <input class="x-input" id="x-fg-email" type="email" autocomplete="email" required /></label>
+            <button class="x-primary" type="submit" id="x-fg-btn">Email me a reset link</button>
+            <div class="x-auth__links"><button type="button" data-go="in">Back to sign in</button></div>
+          </form>
+          <form class="x-auth" id="x-auth-new" hidden novalidate>
+            <label>New password (at least 8 characters) <input class="x-input" id="x-nw-pass" type="password" autocomplete="new-password" minlength="8" required /></label>
+            <label>Confirm new password <input class="x-input" id="x-nw-pass2" type="password" autocomplete="new-password" minlength="8" required /></label>
+            <button class="x-primary" type="submit" id="x-nw-btn">Set new password</button>
+          </form>
+          <div class="x-lock__acts" id="x-lock-acts" hidden>
+            <button class="x-primary" type="button" id="x-lock-retry">Check again</button>
+            <button class="btn" type="button" id="x-lock-out">Sign out</button>
+          </div>
+          <p class="x-msg" id="x-lock-note" role="status"></p>
+        </div>
+      </div>
+    </div>
+    <svg width="0" height="0" style="position:absolute" aria-hidden="true">
+      <defs><linearGradient id="x-ring-grad" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#2D8CFF" /><stop offset="1" stop-color="#0A2463" /></linearGradient></defs>
+    </svg>
+    <div class="page" id="top">
+      <header class="x-brand">
+        <div class="x-brand__id">
+          <div class="x-brand__logo"><img src="mru-logo.png" alt="Meats 'R' Us Quality Assurance" width="240" height="202" /></div>
+          <div>
+            <h1>QA Document Control</h1>
+            <p class="x-brand__sub">Meats 'R' Us · <b>Quality Assurance</b></p>
+            <p class="x-savest" id="x-savest" role="status" aria-live="polite">Loading…</p>
+            <p class="x-who"><span id="x-who"></span><button type="button" class="x-out" id="x-signout" hidden>Sign out</button></p>
+          </div>
+        </div>
+        <div class="x-insp" aria-label="Next inspection">
+          <p class="x-insp__days"><span>Next inspection</span><b id="x-days">—</b></p>
+          <div class="x-insp__when">
+            <strong id="x-next"></strong>
+            <label>Inspection date <input class="x-input" type="date" id="x-insp" value="2027-01-15" /></label>
+          </div>
+        </div>
+      </header>
+      <header class="nav glass" data-auto></header>
+      <main class="main">
+        <section class="section" id="overview" data-nav="Overview">
+          <div class="x-sh">
+            <span class="x-sh__ic" aria-hidden="true"><svg class="x-ic" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="9" rx="1.5"/><rect x="14" y="3" width="7" height="5" rx="1.5"/><rect x="14" y="12" width="7" height="9" rx="1.5"/><rect x="3" y="16" width="7" height="5" rx="1.5"/></svg></span>
+            <div class="head">
+              <h2 tabindex="-1">Overview</h2>
+              <p class="head__sub">Inspection readiness at a glance: the average completion of every document. Click a card to filter the register.</p>
+            </div>
+          </div>
+          <div class="x-note x-confirm x-banner" id="x-banner" role="status" hidden>
+            <button type="button" class="btn" data-due="Overdue" id="x-b-od"></button>
+            <button type="button" class="btn" data-due="Due today" id="x-b-today"></button>
+            <button type="button" class="btn" data-due="Due this week" id="x-b-week"></button>
+            <button type="button" class="btn x-banner__x" id="x-b-close" aria-label="Dismiss due-date summary">Dismiss</button>
+          </div>
+          <div class="x-kpis" id="x-kpis" aria-live="polite"></div>
+          <div class="x-ov">
+            <div class="x-panel">
+              <p class="x-panel__h"><svg class="x-ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 15a9 9 0 0 1 18 0"/><path d="M12 15l4-5"/><circle cx="12" cy="15" r="1.5"/></svg>Overall readiness</p>
+              <div class="x-ringrow">
+                <div class="x-ring" id="x-ring" role="img" aria-label="Overall readiness">
+                  <svg viewBox="0 0 120 120" aria-hidden="true">
+                    <circle class="x-trk" cx="60" cy="60" r="52" />
+                    <circle class="x-val" id="x-ring-val" cx="60" cy="60" r="52" stroke-dasharray="326.73" stroke-dashoffset="326.73" />
+                  </svg>
+                  <div class="x-ring__fig"><b id="x-ring-fig">0%</b><span>ready</span></div>
+                </div>
+                <dl class="x-prio" id="x-prio"></dl>
+              </div>
+              <p class="x-lead" id="x-lead"></p>
+            </div>
+            <figure class="chart x-panel">
+              <figcaption class="chart__cap" id="x-donut-cap">Where every document stands<small>Documents by status</small></figcaption>
+              <div class="chart__canvas"><canvas id="x-donut" role="img" aria-label="Documents by status"></canvas></div>
+            </figure>
+            <div class="x-panel">
+              <p class="x-panel__h"><svg class="x-ic" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></svg>Overdue &amp; due in 7 days <small id="x-soon-n"></small></p>
+              <ul class="x-list" id="x-soon"></ul>
+              <div class="x-more" id="x-soon-more"></div>
+            </div>
+          </div>
+          <div class="x-panel x-today">
+            <p class="x-panel__h"><svg class="x-ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M8 12.5l2.7 2.7L16 9.5"/></svg>Today's forms <small id="x-today-n"></small></p>
+            <ul class="x-list" id="x-today"></ul>
+          </div>
+        </section>
+
+        <section class="section" id="register" data-nav="Document Register">
+          <div class="x-sh">
+            <span class="x-sh__ic" aria-hidden="true"><svg class="x-ic" viewBox="0 0 24 24"><path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z"/><path d="M14 3v6h6M8 13h8M8 17h5"/></svg></span>
+            <div class="head">
+              <h2 tabindex="-1">Document register</h2>
+              <p class="head__sub">Every controlled document; click a code to edit. Overdue means past due and not at 100%.</p>
+            </div>
+          </div>
+          <div class="x-panel">
+            <div class="x-tools" role="search">
+              <input class="x-input x-search" id="x-q" type="search" aria-label="Search documents" placeholder="Search codes, documents, owners, notes…" />
+              <select class="x-input" id="x-fcat" aria-label="Category"></select>
+              <select class="x-input" id="x-fstat" aria-label="Status"></select>
+              <select class="x-input" id="x-fprio" aria-label="Priority"></select>
+              <select class="x-input" id="x-fown" aria-label="Owner"></select>
+              <select class="x-input" id="x-sort" aria-label="Sort">
+                <option value="due-asc">Due date: soonest first</option>
+                <option value="due-desc">Due date: latest first</option>
+                <option value="pct-asc">Completion: lowest first</option>
+                <option value="pct-desc">Completion: highest first</option>
+                <option value="code-asc">Document code: A to Z</option>
+                <option value="prio">Priority: critical first</option>
+              </select>
+            </div>
+            <div class="x-bar-row">
+              <p class="x-count" id="x-count"></p>
+              <div class="links">
+                <button class="x-primary" type="button" id="x-add"><svg class="x-ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>Add document</button>
+                <button class="btn" type="button" id="x-bulk" disabled>Move selected to Audit Folder (0)</button>
+                <button class="btn" type="button" id="x-csv"><svg class="x-ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12M7 10l5 5 5-5M4 21h16"/></svg>Export CSV</button>
+              </div>
+            </div>
+            <div class="table-wrap x-tracker">
+              <table>
+                <thead>
+                  <tr>
+                    <th scope="col"><input class="x-sel" type="checkbox" id="x-selall" aria-label="Select all shown documents" /></th>
+                    <th scope="col">Code</th>
+                    <th scope="col">Document / Form</th>
+                    <th scope="col">Category</th>
+                    <th scope="col">Priority</th>
+                    <th scope="col">Frequency</th>
+                    <th scope="col">Owner</th>
+                    <th scope="col">Due date</th>
+                    <th scope="col">Status</th>
+                    <th scope="col">Completion</th>
+                    <th scope="col">File</th>
+                    <th scope="col">Last updated</th>
+                    <th scope="col">Actions</th>
+                  </tr>
+                </thead>
+                <tbody id="x-rows"></tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+
+        <section class="section" id="categories" data-nav="Categories">
+          <div class="x-sh">
+            <span class="x-sh__ic" aria-hidden="true"><svg class="x-ic" viewBox="0 0 24 24"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg></span>
+            <div class="head">
+              <h2 tabindex="-1">Categories</h2>
+              <p class="head__sub">The ten document holders; click one to open its documents in the register.</p>
+            </div>
+          </div>
+          <div class="x-cats" id="x-cats"></div>
+          <figure class="chart x-panel">
+            <figcaption class="chart__cap" id="x-bars-cap">Completion by category<small>Average completion of each category's documents, %</small></figcaption>
+            <div class="chart__canvas chart__canvas--tall"><canvas id="x-bars" role="img" aria-label="Average completion by category"></canvas></div>
+          </figure>
+        </section>
+
+        <section class="section" id="activity" data-nav="Activity">
+          <div class="x-sh">
+            <span class="x-sh__ic" aria-hidden="true"><svg class="x-ic" viewBox="0 0 24 24"><path d="M3 12h4l3-8 4 16 3-8h4"/></svg></span>
+            <div class="head">
+              <h2 tabindex="-1">Activity</h2>
+              <p class="head__sub">The audit trail, newest first, with who did it. Included in backups.</p>
+            </div>
+          </div>
+          <div class="x-panel"><ol class="timeline" id="x-log"></ol></div>
+        </section>
+
+        <section class="section" id="pack" data-nav="Inspection Pack">
+          <div class="x-sh">
+            <span class="x-sh__ic" aria-hidden="true"><svg class="x-ic" viewBox="0 0 24 24"><path d="M9 4h6v3H9z"/><path d="M9 5H6a1 1 0 0 0-1 1v14a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V6a1 1 0 0 0-1-1h-3M8.5 14l2.5 2.5 4.5-5"/></svg></span>
+            <div class="head">
+              <h2 tabindex="-1">Inspection pack</h2>
+              <p class="head__sub">Before the inspector arrives: close critical gaps, print the checklist, keep a backup.</p>
+            </div>
+          </div>
+          <div class="x-two">
+            <div class="x-panel">
+              <p class="x-panel__h"><svg class="x-ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 21V4M5 4h11l-2 4 2 4H5"/></svg>Critical documents not yet at 100% <small id="x-gaps-n"></small></p>
+              <ul class="x-list" id="x-gaps"></ul>
+              <div class="x-more" id="x-gaps-more"></div>
+            </div>
+            <div class="x-stack">
+              <div class="x-panel">
+                <p class="x-panel__h"><svg class="x-ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9V3h12v6M6 18H4v-7h16v7h-2M7 14h10v7H7z"/></svg>Printed inspection checklist</p>
+                <p class="x-pack-p">Every document grouped by category, with tick boxes, codes, owners, due dates, status and attached files, plus a sign-off line.</p>
+                <button class="x-primary" type="button" id="x-print-btn"><svg class="x-ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9V3h12v6M6 18H4v-7h16v7h-2M7 14h10v7H7z"/></svg>Print inspection checklist</button>
+              </div>
+              <div class="x-panel x-backup">
+                <p class="x-panel__h"><svg class="x-ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 4h18v4H3zM5 8v12h14V8M10 12h4"/></svg>Backup &amp; restore</p>
+                <p class="x-note">Changes save automatically about a second after each edit; the header shows Saving…, Saved ✓ or Offline – not saved. Attached files are kept in secure file storage (up to 10 MB each, 200 MB in total), separate from the dashboard record, and open only for approved users. The backup holds every document, status, the activity log, the list of attached files, each document's completed-cycle history, the Audit Day Folder and its session history; the files themselves stay in storage. Older backups still load, and files inside them are moved into storage.</p>
+                <div class="links">
+                  <button class="btn" type="button" id="x-save"><svg class="x-ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12M7 10l5 5 5-5M4 21h16"/></svg>Save backup</button>
+                  <label class="btn" for="x-load"><svg class="x-ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15V3M7 8l5-5 5 5M4 21h16"/></svg>Load backup</label>
+                </div>
+                <input class="x-sr" type="file" id="x-load" accept=".json,application/json" />
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <section class="section" id="audit" data-nav="Audit Day Folder" hidden>
+          <div class="x-sh">
+            <span class="x-sh__ic" aria-hidden="true"><svg class="x-ic" viewBox="0 0 24 24"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><path d="M9 13.5l2 2 4-4"/></svg></span>
+            <div class="head">
+              <h2 tabindex="-1">Audit Day Folder</h2>
+              <p class="head__sub">Stage documents, present them one at a time, then return them to their original folders.</p>
+            </div>
+          </div>
+          <div class="x-stack">
+            <div class="x-panel">
+              <div class="x-afhead">
+                <label class="x-field">Session name <input class="x-input" id="x-a-name" type="text" /></label>
+                <label class="x-field">Auditor <input class="x-input" id="x-a-auditor" type="text" /></label>
+                <label class="x-field">Date <input class="x-input" id="x-a-date" type="date" /></label>
+              </div>
+              <div class="x-bar-row">
+                <p class="x-count" id="x-a-count"></p>
+                <div class="links">
+                  <button class="x-primary" type="button" id="x-a-present"><svg class="x-ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 4h18v12H3zM12 16v4M8 20h8"/></svg>Present</button>
+                  <button class="btn" type="button" id="x-a-return">Return all to original folders</button>
+                </div>
+              </div>
+              <div class="x-note x-confirm" id="x-a-confirm" hidden>
+                <span id="x-a-confirm-msg"></span>
+                <button class="x-primary" type="button" id="x-a-yes">Yes, return all</button>
+                <button class="btn" type="button" id="x-a-no">Cancel</button>
+              </div>
+              <div id="x-a-groups"></div>
+            </div>
+            <div class="x-panel">
+              <p class="x-panel__h"><svg class="x-ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>Audit sessions history <small id="x-a-hist-n"></small></p>
+              <ul class="x-list x-hist" id="x-a-hist"></ul>
+            </div>
+          </div>
+        </section>
+
+        <section class="section" id="users" data-nav="Users &amp; Access" hidden>
+          <div class="x-sh">
+            <span class="x-sh__ic" aria-hidden="true"><svg class="x-ic" viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0M16 4.5a3.5 3.5 0 0 1 0 7M18 14.5a6.5 6.5 0 0 1 3.5 5.5"/></svg></span>
+            <div class="head">
+              <p class="head__eyebrow">Admins only</p>
+              <h2 tabindex="-1">Users &amp; access</h2>
+              <p class="head__sub">Only people on this list receive any data. Approve requests and set each person's role.</p>
+            </div>
+          </div>
+          <div class="x-users">
+            <div class="x-panel">
+              <p class="x-panel__h">Add a user</p>
+              <p class="fineprint">Viewers read, view and download files; Editors also edit, upload and run the Audit Folder; Admins also manage users, delete documents and stored files, and restore backups.</p>
+              <div class="x-users__add">
+                <label class="x-field">Email <input class="x-input" id="x-u-email" type="email" autocomplete="off" placeholder="name@company.com" /></label>
+                <label class="x-field">Role <select class="x-input" id="x-u-role"><option value="viewer">Viewer</option><option value="editor">Editor</option><option value="admin">Admin</option></select></label>
+                <button class="x-primary" type="button" id="x-u-add">Add user</button>
+              </div>
+              <p class="x-msg" id="x-u-msg" role="status"></p>
+            </div>
+            <div class="x-panel" id="x-u-req-wrap" hidden>
+              <p class="x-panel__h">Waiting for approval <small id="x-u-req-n"></small></p>
+              <div class="table-wrap">
+                <table>
+                  <thead><tr><th scope="col">Name</th><th scope="col">Email</th><th scope="col">Requested</th><th scope="col">Role</th><th scope="col">Actions</th></tr></thead>
+                  <tbody id="x-u-req"></tbody>
+                </table>
+              </div>
+            </div>
+            <div class="x-panel">
+              <p class="x-panel__h">Access list <small id="x-u-n"></small></p>
+              <div class="table-wrap">
+                <table>
+                  <thead><tr><th scope="col">User</th><th scope="col">Role</th><th scope="col">Signed in</th><th scope="col">Added</th><th scope="col">Actions</th></tr></thead>
+                  <tbody id="x-u-list"></tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <section class="section" id="access" data-nav="Access Log" hidden>
+          <div class="x-sh">
+            <span class="x-sh__ic" aria-hidden="true"><svg class="x-ic" viewBox="0 0 24 24"><path d="M12 3l8 3v6c0 4.5-3.4 8.3-8 9-4.6-.7-8-4.5-8-9V6z"/><path d="M9 12h6M9 15.5h4M9 8.5h6"/></svg></span>
+            <div class="head">
+              <p class="head__eyebrow">Admins only</p>
+              <h2 tabindex="-1">Access log</h2>
+              <p class="head__sub">Sign-ins, file actions, exports and access changes. Newest 300 shown.</p>
+            </div>
+          </div>
+          <div class="x-panel">
+            <p class="fineprint">File views, downloads, uploads and deletions are written by the server on every file action.</p>
+            <div class="table-wrap">
+              <table>
+                <thead><tr><th scope="col">When</th><th scope="col">User</th><th scope="col">Event</th><th scope="col">Detail</th></tr></thead>
+                <tbody id="x-al"></tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+      </main>
+      <footer class="foot">
+        <p>Meats 'R' Us QA Document Control · Confidential · Authorised personnel only.</p>
+        <nav aria-label="Back to sections" data-auto></nav>
+      </footer>
+    </div>
+    <dialog class="x-modal" id="x-modal" aria-labelledby="x-m-title">
+      <form method="dialog" id="x-form" novalidate>
+        <div class="x-modal__bar"><h2 id="x-m-title">Add document</h2></div>
+        <div class="x-grid2">
+          <label class="x-field">Category
+            <select class="x-input" id="x-m-cat"></select>
+          </label>
+          <label class="x-field">Document code
+            <input class="x-input" id="x-m-code" type="text" autocomplete="off" spellcheck="false" />
+          </label>
+          <label class="x-field" id="x-m-newcat-wrap" hidden>New category name
+            <input class="x-input" id="x-m-newcat" type="text" />
+          </label>
+        </div>
+        <label class="x-field">Document / form name
+          <input class="x-input" id="x-m-name" type="text" required />
+        </label>
+        <div class="x-grid2">
+          <label class="x-field">Priority
+            <select class="x-input" id="x-m-prio"></select>
+          </label>
+          <label class="x-field">Frequency
+            <select class="x-input" id="x-m-freq"></select>
+          </label>
+          <label class="x-field">Owner
+            <input class="x-input" id="x-m-owner" type="text" list="x-owners" />
+            <datalist id="x-owners"></datalist>
+          </label>
+          <label class="x-field">Due date
+            <input class="x-input" id="x-m-due" type="date" />
+          </label>
+          <label class="x-field">Status
+            <select class="x-input" id="x-m-status"></select>
+          </label>
+        </div>
+        <label class="x-field">Completion: <span id="x-m-pct-out">0%</span>
+          <input class="x-range" id="x-m-pct" type="range" min="0" max="100" step="5" value="0" />
+        </label>
+        <label class="x-field">Notes
+          <textarea class="x-input" id="x-m-notes" rows="3"></textarea>
+        </label>
+        <div class="x-field">
+          <span>Files</span>
+          <ul class="x-mfiles" id="x-m-files"></ul>
+          <div class="x-xfer" id="x-m-xfer" aria-live="polite"></div>
+          <input class="x-input" id="x-m-upload" type="file" multiple accept=".pdf,.docx,.xlsx,.png,.jpg,.jpeg,.gif,.webp,.bmp,.heic,.heif,.tif,.tiff" />
+          <p class="fineprint" id="x-m-limits">Up to 10 MB per file, 200 MB of storage in total. PDF, Word (.docx), Excel (.xlsx) and images (JPG, PNG, GIF, WebP, BMP, HEIC, TIFF). New files upload to secure storage when you press Save; only an Admin can delete a stored file.</p>
+        </div>
+        <div class="x-field" id="x-m-hist-wrap" hidden>
+          <span>History · completed cycles</span>
+          <ul class="x-mfiles" id="x-m-hist"></ul>
+        </div>
+        <p class="x-err" id="x-m-err" role="alert"></p>
+        <div class="x-modal__foot">
+          <button class="btn" type="button" id="x-m-cancel">Cancel</button>
+          <button class="x-primary" type="submit" id="x-m-save">Save</button>
+        </div>
+      </form>
+    </dialog>
+
+    <dialog class="x-modal x-modal--wide" id="x-viewer" aria-labelledby="x-v-title">
+      <div class="x-modal__in">
+        <div class="x-modal__bar"><h2 id="x-v-title">File</h2></div>
+        <p class="x-fmeta" id="x-v-meta"></p>
+        <div class="x-xfer" id="x-v-xfer" aria-live="polite"></div>
+        <div class="x-view" id="x-v-body"></div>
+        <div class="x-modal__foot">
+          <button class="btn" type="button" id="x-v-dl">Download</button>
+          <button class="x-primary" type="button" id="x-v-close">Close</button>
+        </div>
+      </div>
+    </dialog>
+    <dialog class="x-modal x-modal--sm" id="x-ask" aria-labelledby="x-ask-h">
+      <div class="x-modal__in">
+        <div class="x-modal__bar"><h2 id="x-ask-h">Are you sure?</h2></div>
+        <p id="x-ask-msg"></p>
+        <div class="x-modal__foot">
+          <button class="btn" type="button" id="x-ask-no">Cancel</button>
+          <button class="x-primary x-danger" type="button" id="x-ask-ok">Delete</button>
+        </div>
+      </div>
+    </dialog>
+    <div class="x-upl" id="x-upl" role="status" aria-live="polite" hidden>
+      <div class="x-xfer" id="x-upl-list"></div>
+    </div>
+
+    <input class="x-sr" type="file" id="x-attach" multiple tabindex="-1" aria-hidden="true" accept=".pdf,.docx,.xlsx,.png,.jpg,.jpeg,.gif,.webp,.bmp,.heic,.heif,.tif,.tiff" />
+    <div class="x-present" id="x-present" role="dialog" aria-modal="true" aria-label="Audit presentation" hidden>
+      <div class="x-present__bar">
+        <img src="mru-logo.png" alt="Meats 'R' Us Quality Assurance" width="240" height="202" />
+        <strong>QA Document Control</strong>
+        <p id="x-p-count"></p>
+        <div class="links">
+          <button class="btn" type="button" id="x-p-prev">Prev</button>
+          <button class="btn" type="button" id="x-p-next">Next</button>
+          <button class="x-primary" type="button" id="x-p-exit">Exit (Esc)</button>
+        </div>
+      </div>
+      <div class="x-present__body"><div class="x-present__in" id="x-p-body"></div></div>
+    </div>
+    <div id="x-print" aria-hidden="true">
+      <div class="x-ph">
+        <img src="mru-logo.png" alt="" width="240" height="202" />
+        <div><h1>Meats 'R' Us QA Document Control — Inspection checklist</h1><p id="x-print-meta"></p></div>
+      </div>
+      <div id="x-print-body"></div>
+      <div class="x-sign"><span>Checked by: ______________________</span><span>Signature: ______________</span><span>Date: ____________</span></div>
+    </div>
+    <script src="hark.js"></script>
+    <script src="chart.js"></script>
+    <script src="datalabels.js"></script>
+    <script src="hark-charts.js"></script>
+    <script src="supabase.js"></script>
+    <script src="config.js"></script>
+    <script src="qa-backend.js"></script>
+    <script>
+(function () {
+  "use strict";
+  var FREQ = ["Daily", "Weekly", "Monthly", "Quarterly", "Annual", "As needed (Monthly)", "One-off"];
+  var STATUS = ["Not started", "In progress", "Completed", "Needs review"];
+  var SKEY = { "Not started": "ns", "In progress": "ip", "Completed": "done", "Needs review": "nr" };
+  var PRIO = ["Critical", "High", "Normal"];
+  var KEY = "mru-qa-dashboard-v2";
+  var FORMAT = 2;
+
+  var I = {
+    fsm: '<path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z"/><path d="M8.5 12l2.5 2.5 4.5-5"/>',
+    prp: '<path d="M12 3s6 6.5 6 11a6 6 0 0 1-12 0c0-4.5 6-11 6-11z"/><path d="M9.5 15a2.5 2.5 0 0 0 2.5 2.5"/>',
+    cct: '<path d="M12 2v20M4.9 7l14.2 10M4.9 17L19.1 7"/><path d="M9 3.5l3 2 3-2M9 20.5l3-2 3 2"/>',
+    lrs: '<path d="M3 12V4h8l10 10-8 8z"/><circle cx="7.5" cy="7.5" r="1.5"/>',
+    srm: '<path d="M1.5 6h12v10h-12zM13.5 10h4l3 3v3h-7z"/><circle cx="5.5" cy="18" r="2"/><circle cx="17" cy="18" r="2"/>',
+    ppc: '<path d="M2 21V11l6 3.5V11l6 3.5V4h6v17z"/><path d="M6 18h2M11 18h2M16 18h2"/>',
+    pht: '<circle cx="12" cy="7" r="4"/><path d="M4 21c0-4.4 3.6-7 8-7s8 2.6 8 7"/>',
+    emc: '<path d="M3 15a9 9 0 0 1 18 0"/><path d="M12 15l4-5"/><circle cx="12" cy="15" r="1.5"/><path d="M3 19h18"/>',
+    ltr: '<path d="M9 3h6M10 3v6L4.5 19a1.5 1.5 0 0 0 1.3 2h12.4a1.5 1.5 0 0 0 1.3-2L14 9V3"/><path d="M7 15h10"/>',
+    rla: '<rect x="4" y="3" width="16" height="13" rx="2"/><path d="M8 7h8M8 11h5"/><path d="M14 16v5l2-1.5 2 1.5v-5"/>',
+    leg: '<path d="M3 4h18v4H3zM5 8v12h14V8M10 12h4"/>',
+    folder: '<path d="M3 6a1 1 0 0 1 1-1h5l2 2h9a1 1 0 0 1 1 1v11a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1z"/>',
+    doc: '<path d="M6 2h8l5 5v15H6z"/><path d="M14 2v5h5M9 13h7M9 17h7"/>',
+    check: '<circle cx="12" cy="12" r="9"/><path d="M8 12.5l2.7 2.7L16 9.5"/>',
+    clock: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
+    dash: '<circle cx="12" cy="12" r="9" stroke-dasharray="3 3.2"/>',
+    eye: '<path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>',
+    alert: '<path d="M12 3l9.5 17h-19z"/><path d="M12 10v4M12 17.5v.01"/>',
+    flag: '<path d="M5 21V4M5 4h11l-2 4 2 4H5"/>'
+  };
+  function icon(n) { return '<svg class="x-ic" viewBox="0 0 24 24" aria-hidden="true">' + (I[n] || I.folder) + "</svg>"; }
+  var FLAG = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 22V3h12l-2.5 4.5L17 12H7v10z"/></svg>';
+
+  var BUILTIN = [
+    { code: "FSM", name: "Food Safety Management & HACCP", short: "Food Safety & HACCP", color: "#C62828", icon: "fsm" },
+    { code: "PRP", name: "Prerequisite Programmes & Sanitation", short: "PRPs & Sanitation", color: "#00897B", icon: "prp" },
+    { code: "CCT", name: "Cold Chain & Temperature Control", short: "Cold Chain", color: "#1E88E5", icon: "cct" },
+    { code: "LRS", name: "Livestock Receiving & Slaughter", short: "Livestock & Slaughter", color: "#6D4C41", icon: "lrs" },
+    { code: "SRM", name: "Supplier & Raw Material Control", short: "Suppliers & Raw Materials", color: "#EF6C00", icon: "srm" },
+    { code: "PPC", name: "Production & Process Control", short: "Production & Process", color: "#7B1FA2", icon: "ppc" },
+    { code: "PHT", name: "Personnel, Hygiene & Training", short: "Personnel & Training", color: "#2E7D32", icon: "pht" },
+    { code: "EMC", name: "Equipment, Maintenance & Calibration", short: "Equipment & Calibration", color: "#455A64", icon: "emc" },
+    { code: "LTR", name: "Laboratory, Traceability & Product Release", short: "Lab & Traceability", color: "#3949AB", icon: "ltr" },
+    { code: "RLA", name: "Regulatory, Licences & Audits", short: "Regulatory & Audits", color: "#B8860B", icon: "rla" }
+  ];
+  var LEGACY = { code: "LEG", name: "Legacy", short: "Legacy", color: "#AD1457", icon: "leg" };
+  var PALETTE = ["#00838F", "#558B2F", "#4527A0", "#D84315", "#5D4037", "#C2185B", "#0277BD", "#9E9D24"];
+  /* Category names used by format-1 backups, mapped into the new structure. */
+  var V1MAP = {
+    "HACCP & Food Safety Plan": "Food Safety Management & HACCP",
+    "Sanitation & Prerequisite Programs": "Prerequisite Programmes & Sanitation",
+    "Cold Chain & Temperature": "Cold Chain & Temperature Control",
+    "Personnel & Hygiene": "Personnel, Hygiene & Training",
+    "Equipment & Calibration": "Equipment, Maintenance & Calibration",
+    "Product, Lab & Traceability": "Laboratory, Traceability & Product Release",
+    "Regulatory & Audits": "Regulatory, Licences & Audits"
+  };
+
+  /* The starter register lives in the backend and is only sent to approved users. */
+
+  var sel = {}, pIdx = 0, state, editingId = null, pendingFiles = [], modalFiles = [], codeTouched = false, dueTouched = false;
+  var view = { q: "", cat: "", status: "", prio: "", owner: "", sort: "due-asc" };
+  var charts = {};
+  var $ = function (id) { return document.getElementById(id); };
+  /* Markup is built from escaped templates, then parsed in an inert document and cleaned
+     (no scripts, frames, event-handler attributes or javascript: links) before it joins the page. */
+  function fill(el, html) {
+    var tag = el.tagName, pre = "", post = "";
+    if (tag === "SELECT") { pre = "<select>"; post = "</select>"; }
+    else if (tag === "TBODY") { pre = "<table><tbody>"; post = "</tbody></table>"; }
+    var doc = new DOMParser().parseFromString("<!doctype html><body>" + pre + String(html == null ? "" : html) + post, "text/html");
+    var root = pre ? doc.body.querySelector(tag.toLowerCase()) : doc.body;
+    [].forEach.call(root.querySelectorAll("script,iframe,object,embed,base,link,meta"), function (n) { n.remove(); });
+    [].forEach.call(root.querySelectorAll("*"), function (n) {
+      [].slice.call(n.attributes).forEach(function (a) {
+        var name = a.name.toLowerCase();
+        if (name.indexOf("on") === 0 || ((name === "href" || name === "src" || name === "action" || name === "formaction" || name === "xlink:href") && /^\s*javascript:/i.test(a.value))) n.removeAttribute(a.name);
+      });
+    });
+    el.replaceChildren.apply(el, [].map.call([].slice.call(root.childNodes), function (n) { return document.adoptNode(n); }));
+  }
+  Object.defineProperty(HTMLElement.prototype, "xFill", { configurable: true, set: function (h) { fill(this, h); } });
+
+  function pad(n) { return String(n).padStart(2, "0"); }
+  function iso(d) { return d.getFullYear() + "-" + pad(d.getMonth() + 1) + "-" + pad(d.getDate()); }
+  var TODAY = iso(new Date());
+  function parse(s) { var p = String(s).split("-"); return new Date(+p[0], +p[1] - 1, +p[2]); }
+  function days(from, to) { return Math.round((parse(to) - parse(from)) / 864e5); }
+  function addDays(s, n) { var d = parse(s); d.setDate(d.getDate() + n); return iso(d); }
+  function fmt(s) { return s ? parse(s).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" }) : "—"; }
+  function fmtLong(s) { return parse(s).toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short", year: "numeric" }); }
+  function esc(s) { return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]; }); }
+  function uid(p) { state.seq = (state.seq || 0) + 1; return p + state.seq + "-" + Date.now().toString(36); }
+  function isLate(d) { return !!d.due && d.due < TODAY && d.pct < 100; }
+  /* ---------- automation: cycles, auto status, due filters ---------- */
+  var CYCLE = { Daily: [0, 1], Weekly: [0, 7], Monthly: [1, 0], Quarterly: [3, 0], Annual: [12, 0] };
+  function advance(s, freq) {
+    var c = CYCLE[freq] || (freq === "As needed (Monthly)" ? [1, 0] : null);
+    if (!c) return "";
+    if (c[1]) return addDays(s, c[1]);
+    var d = parse(s), day = d.getDate();
+    d.setDate(1); d.setMonth(d.getMonth() + c[0]);
+    d.setDate(Math.min(day, new Date(d.getFullYear(), d.getMonth() + 1, 0).getDate()));
+    return iso(d);
+  }
+  function firstDue(freq) { return freq === "Daily" ? TODAY : advance(TODAY, freq); }
+  function autoStatus(pct, cur) { return pct >= 100 ? "Completed" : cur === "Needs review" ? cur : pct > 0 ? "In progress" : "Not started"; }
+  function dueToday(d) { return d.pct < 100 && d.due === TODAY; }
+  function dueWeek(d) { return d.pct < 100 && !!d.due && d.due > TODAY && d.due <= addDays(TODAY, 7); }
+  var DUEQ = { "Overdue": isLate, "Due today": dueToday, "Due this week": dueWeek };
+  function dshort(s) { return parse(s).toLocaleDateString("en-GB", { day: "numeric", month: "short" }); }
+  /* A recurring document at 100% archives its cycle into history and resets for the next one. */
+  function rollover(d) {
+    if (d.pct < 100 || !CYCLE[d.freq]) return false;
+    var cycle = d.due || TODAY, next = advance(cycle, d.freq);
+    d.history = (d.history || []).concat([{ cycle: cycle, done: TODAY, by: ME.label, files: d.files }]);
+    d.files = []; d.pct = 0; d.status = "Not started"; d.due = next; d.updated = TODAY;
+    log(d.code + " completed for " + dshort(cycle) + "; next due " + dshort(next));
+    return true;
+  }
+  function avg(list) { return list.length ? Math.round(list.reduce(function (a, d) { return a + d.pct; }, 0) / list.length) : 0; }
+  function byId(id) { for (var i = 0; i < state.docs.length; i++) if (state.docs[i].id === id) return state.docs[i]; return null; }
+  function plural(n, w) { return n + " " + (n === 1 ? w : w === "category" ? "categories" : w + "s"); }
+  function isDate(s) { return /^\d{4}-\d{2}-\d{2}$/.test(s || ""); }
+  function copyCat(c) { return { code: c.code, name: c.name, short: c.short, color: c.color, icon: c.icon }; }
+  function catBy(name) { for (var i = 0; i < state.cats.length; i++) if (state.cats[i].name === name) return state.cats[i]; return null; }
+  function catNames() { return state.cats.map(function (c) { return c.name; }); }
+  function ctok(c) { return "var(--x-c-" + c.code.toLowerCase() + ")"; }
+  function cstyle(name) { var c = catBy(name); return c ? "--c:" + ctok(c) : ""; }
+  function builtin(name) { for (var i = 0; i < BUILTIN.length; i++) if (BUILTIN[i].name === name) return BUILTIN[i]; return null; }
+  function nextCode(prefix, docs) {
+    var max = 0, re = new RegExp("^" + prefix + "-(\\d+)$");
+    (docs || state.docs).forEach(function (d) { var m = re.exec(d.code || ""); if (m) max = Math.max(max, +m[1]); });
+    return prefix + "-" + String(max + 1).padStart(3, "0");
+  }
+  function makeCat(name, cats) {
+    var b = builtin(name);
+    if (b) return copyCat(b);
+    if (name === LEGACY.name) return copyCat(LEGACY);
+    var base = name.replace(/&/g, " ").split(/[^A-Za-z0-9]+/).filter(Boolean).map(function (w) { return w[0]; }).join("").toUpperCase().slice(0, 3) || "CAT";
+    if (base.length < 2) base = (name.replace(/[^A-Za-z0-9]/g, "").toUpperCase() + "XX").slice(0, 3);
+    var code = base, n = 2;
+    while (cats.some(function (c) { return c.code === code; })) code = base + n++;
+    var custom = cats.filter(function (c) { return !builtin(c.name) && c.name !== LEGACY.name; }).length;
+    return { code: code, name: name, short: name, color: PALETTE[custom % PALETTE.length], icon: "folder" };
+  }
+
+  /* Who is signed in. Set from the backend; the backend re-checks the role on every request. */
+  var ME = { role: "viewer", label: "", owner: false };
+  function canEdit() { return ME.role === "editor" || ME.role === "admin"; }
+  function isAdmin() { return ME.role === "admin"; }
+  function normAudit(a) {
+    a = a || {};
+    return { name: String(a.name || "Audit day"), auditor: String(a.auditor || ""), date: isDate(a.date) ? a.date : TODAY,
+      items: (Array.isArray(a.items) ? a.items : []).filter(function (i) { return i && i.docId; }).map(function (i) {
+        return { id: String(i.id || "a" + Math.random().toString(36).slice(2)), docId: String(i.docId), code: String(i.code || ""), cat: String(i.cat || ""), shown: !!i.shown, finding: String(i.finding || "") };
+      }) };
+  }
+  function log(msg) { state.log.unshift({ t: Date.now(), msg: msg, by: ME.label }); if (state.log.length > 300) state.log.length = 300; }
+
+  /* Nothing is cached on the device: confidential data lives only in the access-controlled backend. */
+  try { window.localStorage.removeItem(KEY); } catch (e) { /* not available */ }
+  function persist() {
+    if (!sv.ready || !canEdit()) return;
+    clearTimeout(sv.timer); sv.timer = setTimeout(pushSave, 1000);
+  }
+  /* Automatic saving to the page's backend: one record holding the dashboard and references to stored files (never the files themselves). */
+  var sv = { ready: false, timer: null, busy: false, again: false, last: null };
+  function setSave(text, s, why) { var el = $("x-savest"); el.textContent = text; el.setAttribute("data-s", s || ""); el.title = why || ""; }
+  function refList(arr) { return (arr || []).filter(function (f) { return f && f.id && !f.data; }).map(function (f) { return { id: f.id, name: f.name, size: f.size, type: f.type }; }); }
+  function snapshot() {
+    var docs = state.docs.map(function (d) {
+      var o = {}; for (var k in d) o[k] = d[k];
+      o.files = refList(d.files);
+      o.history = (d.history || []).map(function (h) { var x = {}; for (var j in h) x[j] = h[j]; x.files = refList(h.files); return x; });
+      return o;
+    });
+    return { data: { app: "meats-r-us-qa", version: FORMAT, inspection: state.inspection, cats: state.cats, docs: docs, log: state.log, seq: state.seq, audit: state.audit, sessions: state.sessions } };
+  }
+  function pushSave() {
+    sv.timer = null;
+    if (!sv.ready) return;
+    if (sv.busy) { sv.again = true; return; }
+    var snap = snapshot(), body = JSON.stringify(snap.data);
+    var okText = "Saved ✓";
+    if (body === sv.last) { setSave(okText, "ok"); return; }
+    sv.busy = true; setSave("Saving…", "busy");
+    Hark.app.run("save_state", { rev: Date.now(), state: snap.data }).then(function (r) {
+      sv.busy = false;
+      if (r && r.outcome === "saved") { sv.last = body; setSave(okText, "ok"); }
+      else { setSave("Not saved" + (r && r.refusal ? " – " + r.refusal : ""), "off", (r && r.refusal) || ""); sv.last = body; }
+      if (sv.again) { sv.again = false; pushSave(); }
+    }, function (e) {
+      sv.busy = false; sv.again = false;
+      var code = e && e.code, why = code === "not_viewer" ? "You can view this dashboard but not change it." : code === "sign_in" ? "Sign in again to save changes." : code === "daily_limit" ? "This page has reached its limit for today." : code === "rate_limited" ? "Too many saves just now; retrying." : "Couldn't reach the server; retrying.";
+      setSave("Offline – not saved", "off", why);
+      if (code !== "not_viewer" && code !== "sign_in" && code !== "daily_limit") { clearTimeout(sv.timer); sv.timer = setTimeout(pushSave, 10000); }
+    });
+  }
+  document.addEventListener("visibilitychange", function () { if (document.visibilityState === "hidden" && sv.timer) { clearTimeout(sv.timer); pushSave(); } });
+  /* Reads format 2 (this version) and format 1 backups. Format-1 categories map to their new home;
+     anything unknown goes to a Legacy category. Missing codes and priorities are filled in. */
+  function normalize(d) {
+    var version = +d.version || 1;
+    var out = { docs: [], cats: BUILTIN.map(copyCat), log: Array.isArray(d.log) ? d.log.filter(function (l) { return l && l.msg; }) : [], inspection: isDate(d.inspection) ? d.inspection : "2027-01-15", seq: +d.seq || 0 };
+    function has(name) { return out.cats.some(function (c) { return c.name === name; }); }
+    if (version >= 2 && Array.isArray(d.cats)) {
+      d.cats.forEach(function (c) {
+        if (!c || !c.name || has(String(c.name))) return;
+        var nc = makeCat(String(c.name), out.cats);
+        if (/^[A-Z0-9]{2,6}$/.test(c.code || "") && !out.cats.some(function (x) { return x.code === c.code; })) nc.code = c.code;
+        if (/^#[0-9a-f]{6}$/i.test(c.color || "")) nc.color = c.color;
+        out.cats.push(nc);
+      });
+    }
+    function home(raw) {
+      var name = String(raw || "");
+      if (version < 2) name = V1MAP[name] || (builtin(name) ? name : LEGACY.name);
+      else if (!has(name)) name = LEGACY.name;
+      if (!has(name)) out.cats.push(copyCat(LEGACY));
+      return name;
+    }
+    var seen = {}, needCode = [];
+    d.docs.forEach(function (x, i) {
+      if (!x || !x.name) return;
+      var pct = Math.max(0, Math.min(100, Math.round(+x.pct || 0)));
+      var doc = { id: x.id ? String(x.id) : "r" + i + "-" + Date.now().toString(36), code: String(x.code || "").trim().toUpperCase().slice(0, 20), name: String(x.name), cat: home(x.cat),
+        freq: FREQ.indexOf(x.freq) >= 0 ? x.freq : "One-off", owner: String(x.owner || ""), due: isDate(x.due) ? x.due : "",
+        status: STATUS.indexOf(x.status) >= 0 ? x.status : "Not started", pct: pct, prio: PRIO.indexOf(x.prio) >= 0 ? x.prio : "Normal",
+        notes: String(x.notes || ""), updated: x.updated || "", files: [] };
+      /* A file is a reference to secure storage; a backup from before storage may still carry the file itself (data), which is uploaded on restore. */
+      function files(arr) {
+        return (Array.isArray(arr) ? arr : []).filter(function (f) { return f && f.name && (f.id || (typeof f.data === "string" && f.data.indexOf("data:") === 0)); }).map(function (f) {
+          var o = { id: String(f.id || "f" + Math.random().toString(36).slice(2)), name: String(f.name), type: String(f.type || ""), size: +f.size || 0 };
+          if (f.embedded) o.embedded = true;
+          if (typeof f.data === "string" && f.data.indexOf("data:") === 0) o.data = f.data;
+          return o;
+        });
+      }
+      doc.files = files(x.files);
+      doc.status = autoStatus(pct, doc.status);
+      doc.history = (Array.isArray(x.history) ? x.history : []).filter(function (h) { return h && isDate(h.done); }).map(function (h) { return { cycle: isDate(h.cycle) ? h.cycle : h.done, done: h.done, by: String(h.by || ""), files: files(h.files) }; });
+      if (!doc.code || seen[doc.code]) needCode.push(doc); else seen[doc.code] = 1;
+      out.docs.push(doc);
+    });
+    needCode.forEach(function (doc) {
+      var c = out.cats.filter(function (k) { return k.name === doc.cat; })[0];
+      doc.code = nextCode(c.code, out.docs.filter(function (x) { return x.code && needCode.indexOf(x) < 0 || x._coded; }));
+      doc._coded = true;
+    });
+    needCode.forEach(function (doc) { delete doc._coded; });
+    out.audit = normAudit(d.audit);
+    out.sessions = Array.isArray(d.sessions) ? d.sessions.filter(function (s) { return s && Array.isArray(s.items); }) : [];
+    return out;
+  }
+
+  /* ---------- secure file storage ----------
+     Files live in the backend as one stored item each, in 768 KB chunks. Every view, download, upload and
+     delete is a server action that checks the user's role and writes the access log itself.
+     The dashboard record holds only references; FM holds the server's metadata for each stored file. */
+  var FM = {};
+  var LIM = { maxFile: 10 * 1048576, maxTotal: 200 * 1048576, used: 0, chunkBytes: 786432, types: ["pdf", "docx", "xlsx", "png", "jpg", "jpeg", "gif", "webp", "bmp", "heic", "heif", "tif", "tiff"] };
+  var PREVIEW = /^(image\/(png|jpeg|gif|webp|bmp)|application\/pdf)$/;
+  function kb(n) { return !n ? "0 KB" : n >= 1048576 ? (n / 1048576).toFixed(1).replace(/\.0$/, "") + " MB" : Math.max(1, Math.round(n / 1024)) + " KB"; }
+  function extOf(n) { var m = /\.([A-Za-z0-9]{1,8})$/.exec(n || ""); return m ? m[1].toLowerCase() : ""; }
+  function typeName(m) {
+    var e = extOf(m.name);
+    return e === "pdf" ? "PDF" : e === "docx" ? "Word document" : e === "xlsx" ? "Excel workbook" : /^image\//.test(m.type || "") ? (e ? e.toUpperCase() + " image" : "Image") : (e ? e.toUpperCase() + " file" : "File");
+  }
+  function cycleName(c) { return c ? "cycle due " + fmt(c) : "current cycle"; }
+  function metaText(m) {
+    return [kb(m.size), typeName(m), "Uploaded by " + (m.by || "unknown"), stamp(m.at) || String(m.at || ""), "Linked to " + (m.docCode || "no document") + ", " + cycleName(m.cycle)].join(" · ");
+  }
+  function fileItem(f) {
+    var m = FM[f.id], top, meta;
+    if (m) {
+      top = "<b>" + esc(m.name) + "</b>" + (PREVIEW.test(m.type) ? '<button type="button" class="x-flink" data-fv="' + esc(m.id) + '" aria-label="View ' + esc(m.name) + '">View</button>' : "") +
+        '<button type="button" class="x-flink" data-fd="' + esc(m.id) + '" aria-label="Download ' + esc(m.name) + '">Download</button>';
+      meta = metaText(m);
+    } else {
+      top = "<b>" + esc(f.name) + "</b>";
+      meta = f.embedded ? "Moving to secure storage – completes when an Admin opens the dashboard." : "Not in file storage";
+    }
+    return '<span class="x-fitem"><span class="x-fitem__top">' + top + '</span><span class="x-fmeta">' + esc(meta) + "</span></span>";
+  }
+
+  /* transfer progress: uploads, downloads and views */
+  var xfers = [];
+  function xfer(name, kind) { var x = { name: name, kind: kind, done: 0, total: 1, st: "run", msg: "", viewer: false }; xfers.push(x); drawXfer(); return x; }
+  function xferEnd(x, st, msg) {
+    x.st = st; x.msg = msg || ""; drawXfer();
+    setTimeout(function () { var i = xfers.indexOf(x); if (i >= 0) { xfers.splice(i, 1); drawXfer(); } }, st === "err" ? 12000 : 5000);
+  }
+  function xferRow(x) {
+    var row = el("div", null, "x-xfer__row"), pct = x.st === "ok" ? 100 : Math.round((x.done / Math.max(1, x.total)) * 100);
+    row.setAttribute("data-s", x.st);
+    row.appendChild(el("b", x.name));
+    if (x.st !== "err" && (x.kind === "up" || x.kind === "down" || x.kind === "view")) {
+      var b = el("span", null, "x-bar"), i = el("span");
+      i.style.width = pct + "%"; b.appendChild(i);
+      b.setAttribute("role", "progressbar"); b.setAttribute("aria-valuemin", "0"); b.setAttribute("aria-valuemax", "100"); b.setAttribute("aria-valuenow", String(pct)); b.setAttribute("aria-label", x.name);
+      row.appendChild(b);
+    }
+    var verb = x.kind === "up" ? "Uploading" : x.kind === "down" ? "Downloading" : "Loading";
+    row.appendChild(el("span", x.msg || verb + " · " + pct + "%" + (x.total > 1 ? " · part " + Math.min(x.done + 1, x.total) + " of " + x.total : "")));
+    return row;
+  }
+  function drawXfer() {
+    var main = xfers.filter(function (x) { return !x.viewer; }), inView = xfers.filter(function (x) { return x.viewer; });
+    $("x-upl-list").replaceChildren.apply($("x-upl-list"), main.map(xferRow));
+    $("x-m-xfer").replaceChildren.apply($("x-m-xfer"), main.map(xferRow));
+    $("x-v-xfer").replaceChildren.apply($("x-v-xfer"), inView.map(xferRow));
+    $("x-upl").hidden = !main.length;
+  }
+
+  function wait(ms) { return new Promise(function (r) { setTimeout(r, ms); }); }
+  /* Runs a file action, retrying when the server is busy; refreshes file metadata from its answer. */
+  function fileRun(action, input, tries) {
+    tries = tries || 0;
+    return APP.run(action, input).then(function (r) {
+      if (r && r.outcome === "refused") { var e = new Error(r.refusal || "Not allowed."); e.refusal = true; throw e; }
+      if (r && r.data) applyData(r.data, true);
+      return r ? r.data : null;
+    }, function (e) {
+      var c = e && e.code;
+      if ((c === "rate_limited" || c === "timeout") && tries < 8) return wait(c === "rate_limited" ? 7000 : 2000).then(function () { return fileRun(action, input, tries + 1); });
+      throw e;
+    });
+  }
+  function errOf(e) { return e && e.refusal ? e.message : e && e.code ? errText(e) : (e && e.message) || "Something went wrong – try again."; }
+  function b64(bytes) { var s = ""; for (var i = 0; i < bytes.length; i += 32768) s += String.fromCharCode.apply(null, bytes.subarray(i, i + 32768)); return btoa(s); }
+  function unb64(s) { var raw = atob(s), a = new Uint8Array(raw.length); for (var i = 0; i < raw.length; i++) a[i] = raw.charCodeAt(i); return a; }
+  function checkFile(f) {
+    if (!f.size) return "is empty";
+    if (f.size > LIM.maxFile) return "is " + kb(f.size) + "; the limit is " + kb(LIM.maxFile) + " per file";
+    if (LIM.types.indexOf(extOf(f.name)) < 0) return "isn't an allowed type (PDF, Word .docx, Excel .xlsx or an image)";
+    if (LIM.used + f.size > LIM.maxTotal) return "won't fit: " + kb(LIM.used) + " of " + kb(LIM.maxTotal) + " storage is used";
+    return "";
+  }
+  function addRef(d, ref, cycle) {
+    if (!d) return;
+    var lists = [d.files].concat((d.history || []).map(function (h) { return h.files || []; }));
+    if (lists.some(function (l) { return l.some(function (f) { return f.id === ref.id; }); })) return;
+    var target = d.files;
+    if (cycle) (d.history || []).forEach(function (h) { if (h.cycle === cycle) { h.files = h.files || []; target = h.files; } });
+    target.push(ref);
+  }
+  function uploadOne(file, docId, cycle) {
+    var name = file.name || "file", x = xfer(name, "up"), bad = checkFile({ size: file.size, name: name });
+    if (bad) { xferEnd(x, "err", name + " " + bad + "."); return Promise.resolve(null); }
+    x.total = 1; drawXfer();
+    return QA.upload(file, docId, cycle, function (p) { x.done = p >= 1 ? 1 : 0; drawXfer(); }).then(function (m) {
+      FM[m.id] = m; LIM.used += m.size || 0;
+      addRef(byId(docId), { id: m.id, name: m.name, size: m.size, type: m.type }, m.cycle);
+      xferEnd(x, "ok", "Stored securely ✓ · " + kb(m.size));
+      return m;
+    }).catch(function (e) { xferEnd(x, "err", name + ": " + errOf(e)); return null; });
+  }
+  /* Uploads one after another, then records them in the activity log. */
+  function uploadMany(list, d, cycle) {
+    var arr = [].slice.call(list || []), ok = [];
+    if (!arr.length || !APP) return Promise.resolve([]);
+    return arr.reduce(function (p, f) { return p.then(function () { return uploadOne(f, d.id, cycle).then(function (m) { if (m) ok.push(m); }); }); }, Promise.resolve()).then(function () {
+      if (ok.length && state && byId(d.id)) {
+        d.updated = TODAY;
+        log(ok.length === 1 ? "File attached to " + label(d) + " (" + ok[0].name + ")" : ok.length + " files attached to " + label(d));
+      }
+      if (state) render();
+      return ok;
+    });
+  }
+  function fetchFile(id, kind, x) {
+    var m = FM[id];
+    if (!m) return Promise.reject(new Error("This file is no longer stored."));
+    x.total = 1; drawXfer();
+    return QA.fetchFile(id, kind).then(function (blob) {
+      x.done = 1; drawXfer();
+      return m.type && blob.type !== m.type ? new Blob([blob], { type: m.type }) : blob;
+    });
+  }
+  var busyFiles = {};
+  function downloadFile(id, btn, inViewer) {
+    var m = FM[id];
+    if (!m || !APP || busyFiles[id + "d"]) return;
+    busyFiles[id + "d"] = true; if (btn) btn.disabled = true;
+    var x = xfer(m.name, "down"); x.viewer = !!inViewer; drawXfer();
+    fetchFile(id, "download", x).then(function (blob) { download(m.name, blob); xferEnd(x, "ok", "Downloaded ✓"); }, function (e) { xferEnd(x, "err", m.name + ": " + errOf(e)); })
+      .then(function () { delete busyFiles[id + "d"]; if (btn) btn.disabled = false; });
+  }
+  var viewer = $("x-viewer"), vUrl = null, vId = null;
+  function viewFile(id) {
+    var m = FM[id];
+    if (!m || !APP) return;
+    vId = id;
+    $("x-v-title").textContent = m.name;
+    $("x-v-meta").textContent = metaText(m);
+    $("x-v-body").replaceChildren(el("p", "Loading from secure storage…", "muted"));
+    if (viewer.showModal) { if (!viewer.open) viewer.showModal(); } else viewer.setAttribute("open", "");
+    var x = xfer(m.name, "view"); x.viewer = true; drawXfer();
+    fetchFile(id, "view", x).then(function (blob) {
+      if (vId !== id) return;
+      xferEnd(x, "ok", "Loaded ✓");
+      vUrl = URL.createObjectURL(blob);
+      var node = document.createElement(m.type === "application/pdf" ? "iframe" : "img");
+      if (m.type === "application/pdf") node.title = m.name; else node.alt = m.name;
+      node.src = vUrl;
+      $("x-v-body").replaceChildren(node);
+    }, function (e) { xferEnd(x, "err", errOf(e)); if (vId === id) $("x-v-body").replaceChildren(el("p", errOf(e), "x-err")); });
+  }
+  function viewerClosed() { vId = null; if (vUrl) { URL.revokeObjectURL(vUrl); vUrl = null; } $("x-v-body").replaceChildren(); }
+  function closeViewer() { if (viewer.close) viewer.close(); else { viewer.removeAttribute("open"); viewerClosed(); } }
+  viewer.addEventListener("close", viewerClosed);
+  $("x-v-close").addEventListener("click", closeViewer);
+  $("x-v-dl").addEventListener("click", function () { if (vId) downloadFile(vId, this, true); });
+  document.addEventListener("click", function (e) {
+    var v = e.target.closest("[data-fv]");
+    if (v) { e.preventDefault(); viewFile(v.getAttribute("data-fv")); return; }
+    var dl = e.target.closest("[data-fd]");
+    if (dl) { e.preventDefault(); downloadFile(dl.getAttribute("data-fd"), dl); }
+  });
+
+  /* In-page confirmation, in place of window.confirm. */
+  var askDlg = $("x-ask"), askDone = null;
+  function ask(title, msg, okText) {
+    return new Promise(function (res) {
+      $("x-ask-h").textContent = title; $("x-ask-msg").textContent = msg; $("x-ask-ok").textContent = okText || "Delete";
+      askDone = res;
+      if (askDlg.showModal) askDlg.showModal(); else askDlg.setAttribute("open", "");
+      $("x-ask-no").focus();
+    });
+  }
+  function askEnd(v) {
+    var r = askDone; askDone = null;
+    if (askDlg.close) { if (askDlg.open) askDlg.close(); } else askDlg.removeAttribute("open");
+    if (r) r(v);
+  }
+  $("x-ask-ok").addEventListener("click", function () { askEnd(true); });
+  $("x-ask-no").addEventListener("click", function () { askEnd(false); });
+  askDlg.addEventListener("close", function () { askEnd(false); });
+
+  /* Admin: permanently deletes a stored file (the server checks the role and logs it). */
+  function deleteStored(id) {
+    var m = FM[id] || { name: "this file" };
+    return ask("Delete file?", "Permanently delete “" + m.name + "” from secure storage? This can't be undone.", "Delete file").then(function (yes) {
+      if (!yes || !APP) return false;
+      var x = xfer(m.name, "del"); x.msg = "Deleting…"; drawXfer();
+      return QA.deleteFile(id).then(function () {
+        LIM.used = Math.max(0, LIM.used - ((FM[id] && FM[id].size) || 0)); delete FM[id];
+        var owner = null;
+        state.docs.forEach(function (d) {
+          var before = d.files.length;
+          d.files = d.files.filter(function (f) { return f.id !== id; });
+          if (d.files.length !== before) owner = d;
+          (d.history || []).forEach(function (h) { var n = (h.files || []).length; h.files = (h.files || []).filter(function (f) { return f.id !== id; }); if (h.files.length !== n) owner = d; });
+        });
+        if (owner) { owner.updated = TODAY; log("File deleted from " + label(owner) + " (" + m.name + ")"); }
+        xferEnd(x, "ok", "Deleted");
+        render();
+        return true;
+      }, function (e) { xferEnd(x, "err", m.name + ": " + errOf(e)); return false; });
+    });
+  }
+
+  /* ---------- pieces ---------- */
+  function bar(p, style) { return '<span class="x-bar' + (p === 100 ? " is-full" : "") + '"' + (style ? ' style="' + style + '"' : "") + '><span style="width:' + p + '%"></span></span>'; }
+  function comp(d) { return '<span class="x-comp" style="' + cstyle(d.cat) + '">' + bar(d.pct) + "<span>" + d.pct + "%</span></span>"; }
+  function stPill(s) { return '<span class="x-st" data-s="' + SKEY[s] + '">' + esc(s) + "</span>"; }
+  function prPill(p) { return '<span class="x-pr" data-p="' + p + '">' + FLAG + esc(p) + "</span>"; }
+  function codeBtn(d) { return '<button type="button" class="x-code" style="' + cstyle(d.cat) + '" data-edit="' + esc(d.id) + '" aria-label="Edit ' + esc(d.code + " " + d.name) + '">' + esc(d.code) + "</button>"; }
+  function dueTag(d) {
+    if (!d.due) return "";
+    var n = days(TODAY, d.due);
+    if (n < 0) return '<span class="x-od">Overdue · ' + plural(-n, "day") + "</span>";
+    return '<span class="x-st" data-s="ip">' + (n === 0 ? "Due today" : n === 1 ? "Due tomorrow" : "Due in " + n + " days") + "</span>";
+  }
+  function statusCounts(list) {
+    var c = { done: 0, ip: 0, ns: 0, nr: 0, late: 0 };
+    list.forEach(function (d) { c[SKEY[d.status]]++; if (isLate(d)) c.late++; });
+    return c;
+  }
+
+  /* ---------- render ---------- */
+  function render() {
+    var docs = state.docs, overall = avg(docs), counts = statusCounts(docs), N = docs.length;
+    state.cats.forEach(function (c) {
+      var k = c.code.toLowerCase(), n = parseInt(c.color.slice(1), 16);
+      var dark = "#" + [n >> 16, (n >> 8) & 255, n & 255].map(function (v) { return pad(Math.round(v * 0.68).toString(16)); }).join("");
+      document.documentElement.style.setProperty("--x-c-" + k, c.color);
+      document.documentElement.style.setProperty("--x-cd-" + k, dark);
+    });
+
+    // header: inspection
+    var left = days(TODAY, state.inspection);
+    $("x-insp").value = state.inspection;
+    $("x-days").textContent = left > 1 ? left + " days" : left === 1 ? "Tomorrow" : left === 0 ? "Today" : Math.abs(left) + " days ago";
+    $("x-next").textContent = fmtLong(state.inspection) + " · " + overall + "% ready" + (left < 0 ? " · set the next date" : "");
+
+    // KPIs
+    var crit = docs.filter(function (d) { return d.prio === "Critical"; });
+    var critOpen = crit.filter(function (d) { return d.pct < 100; }).length;
+    function share(n) { return N ? Math.round((n / N) * 100) : 0; }
+    var kpis = [
+      { f: "all", label: "Documents", fig: N, sub: "in " + plural(state.cats.length, "category"), c: "var(--x-k-total)", ic: "doc" },
+      { f: "Completed", label: "Completed", fig: counts.done, sub: "<b>" + share(counts.done) + "%</b> of " + N + " documents", c: "var(--x-s-done)", ic: "check" },
+      { f: "In progress", label: "In progress", fig: counts.ip, sub: "<b>" + share(counts.ip) + "%</b> of " + N + " documents", c: "var(--x-s-ip)", ic: "clock" },
+      { f: "Not started", label: "Not started", fig: counts.ns, sub: "<b>" + share(counts.ns) + "%</b> of " + N + " documents", c: "var(--x-s-ns)", ic: "dash" },
+      { f: "Needs review", label: "Needs review", fig: counts.nr, sub: "of " + N + " documents", c: "var(--x-s-nr)", ic: "eye" },
+      { f: "Overdue", label: "Overdue", fig: counts.late, sub: "past due and under 100%", c: "var(--x-s-od)", ic: "alert" },
+      { f: "Critical", label: "Critical open", fig: critOpen, sub: "of " + crit.length + " critical documents", c: "var(--x-k-crit)", ic: "flag" }
+    ];
+    $("x-kpis").xFill = kpis.map(function (k) {
+      var on = k.f === "Critical" ? view.prio === "Critical" && !view.status : k.f !== "all" && view.status === k.f && !view.prio;
+      return '<button type="button" class="x-kpi" style="--c:' + k.c + '" data-kpi="' + k.f + '" aria-pressed="' + on + '">' +
+        '<span class="x-kpi__top"><span class="x-kpi__label">' + k.label + '</span><span class="x-kpi__ic">' + icon(k.ic) + "</span></span>" +
+        '<span class="x-kpi__fig">' + k.fig + '</span><span class="x-kpi__sub">' + k.sub + "</span></button>";
+    }).join("");
+
+    // ring + priority readiness
+    var C = 326.73;
+    $("x-ring-val").setAttribute("stroke-dashoffset", String(C - (C * overall) / 100));
+    $("x-ring-fig").textContent = overall + "%";
+    $("x-ring").classList.toggle("is-full", overall === 100);
+    $("x-ring").setAttribute("aria-label", "Overall inspection readiness " + overall + "%");
+    var pc = { Critical: "var(--x-p-crit)", High: "var(--x-p-high)", Normal: "var(--x-p-norm)" };
+    $("x-prio").xFill = PRIO.map(function (p) {
+      var list = docs.filter(function (d) { return d.prio === p; }), a = avg(list);
+      return "<div><dt><span>" + p + " · " + plural(list.length, "doc") + "</span><b>" + a + "%</b></dt><dd>" + bar(a, "--c:" + pc[p]) + "</dd></div>";
+    }).join("");
+    $("x-lead").xFill = left >= 0
+      ? "<strong>" + (left === 0 ? "Inspection is today." : plural(left, "day") + " to the inspection.") + "</strong> " + plural(critOpen, "critical document") + " and " + plural(counts.late, "overdue item") + " still open."
+      : "<strong>The inspection date has passed.</strong> Set the next date in the header.";
+
+    renderSoon();
+    renderToday();
+    renderBanner();
+    renderCats();
+    renderGaps();
+    renderFilters();
+    renderTable();
+    renderLog();
+    renderAudit();
+    renderCharts(counts);
+    persist();
+  }
+
+  function renderSoon() {
+    var limit = addDays(TODAY, 7);
+    var list = state.docs.filter(function (d) { return d.pct < 100 && d.due && d.due <= limit; })
+      .sort(function (a, b) { return a.due < b.due ? -1 : a.due > b.due ? 1 : PRIO.indexOf(a.prio) - PRIO.indexOf(b.prio); });
+    var show = list.slice(0, 7);
+    $("x-soon-n").textContent = list.length ? plural(list.length, "document") : "";
+    $("x-soon").xFill = show.map(function (d) {
+      return "<li>" + codeBtn(d) + '<span class="x-list__name">' + esc(d.name) + "<small>" + esc(d.owner || "No owner") + " · " + d.pct + "%</small></span>" + dueTag(d) + "</li>";
+    }).join("") || '<li><span></span><span class="x-list__name">Nothing overdue or due this week.</span><span></span></li>';
+    $("x-soon-more").xFill = list.length > show.length ? "<span>+" + (list.length - show.length) + " more</span>" + '<button type="button" class="btn" data-goto="due">See all by due date</button>' : "";
+  }
+
+  function renderToday() {
+    var list = state.docs.filter(function (d) { return d.due === TODAY; })
+      .sort(function (a, b) { return PRIO.indexOf(a.prio) - PRIO.indexOf(b.prio) || a.code.localeCompare(b.code, undefined, { numeric: true }); });
+    $("x-today-n").textContent = list.length ? plural(list.length, "document") + " due " + dshort(TODAY) : "";
+    $("x-today").xFill = list.map(function (d) {
+      return '<li class="x-tday" data-id="' + esc(d.id) + '">' + codeBtn(d) + '<span class="x-list__name">' + esc(d.name) + "<small>" + esc(d.owner || "No owner") + " · " + esc(d.freq) + "</small></span>" + comp(d) +
+        '<span class="x-pcts" role="group" aria-label="Set completion of ' + esc(d.code) + '">' + [25, 50, 75, 100].map(function (p) {
+          return '<button type="button" class="btn" data-pct="' + p + '" aria-pressed="' + (d.pct === p) + '">' + p + "%</button>";
+        }).join("") + "</span></li>";
+    }).join("") || '<li><span></span><span class="x-list__name">Nothing due today.</span><span></span></li>';
+  }
+  var bannerOff = false;
+  function renderBanner() {
+    var b = $("x-banner");
+    b.hidden = bannerOff;
+    if (bannerOff) return;
+    var od = state.docs.filter(isLate).length, td = state.docs.filter(dueToday).length, wk = state.docs.filter(dueWeek).length;
+    $("x-b-od").textContent = od + " overdue";
+    $("x-b-today").textContent = td + " due today";
+    $("x-b-week").textContent = wk + " due this week";
+  }
+
+  function renderCats() {
+    $("x-cats").xFill = state.cats.map(function (c) {
+      var list = state.docs.filter(function (d) { return d.cat === c.name; }), p = avg(list), sc = statusCounts(list);
+      return '<button type="button" class="x-cat" style="--c:' + ctok(c) + ";--cd:var(--x-cd-" + c.code.toLowerCase() + ')" data-cat="' + esc(c.name) + '" aria-pressed="' + (view.cat === c.name) + '">' +
+        '<span class="x-cat__head"><span class="x-cat__ic">' + icon(c.icon) + '</span><span class="x-cat__code">' + esc(c.code) + '</span><span class="x-cat__pct">' + p + "%</span></span>" +
+        '<span class="x-cat__body"><span class="x-cat__name">' + esc(c.name) + "</span>" + bar(p) +
+        '<span class="x-cat__meta"><span>' + plural(list.length, "doc") + "</span>" +
+        '<span class="x-mini x-mini--done">' + sc.done + " done</span>" +
+        (sc.late ? '<span class="x-mini x-mini--od">' + sc.late + " overdue</span>" : "") + "</span></span></button>";
+    }).join("");
+  }
+
+  function renderGaps() {
+    var list = state.docs.filter(function (d) { return d.prio === "Critical" && d.pct < 100; })
+      .sort(function (a, b) { return a.pct - b.pct || (a.code < b.code ? -1 : 1); });
+    var show = list.slice(0, 10);
+    $("x-gaps-n").textContent = plural(list.length, "document");
+    $("x-gaps").xFill = show.map(function (d) {
+      return "<li>" + codeBtn(d) + '<span class="x-list__name">' + esc(d.name) + "<small>" + esc(d.owner || "No owner") + " · " + fmt(d.due) + (isLate(d) ? " · overdue" : "") + "</small></span>" + comp(d) + "</li>";
+    }).join("") || '<li><span></span><span class="x-list__name">Every critical document is at 100%.</span><span></span></li>';
+    $("x-gaps-more").xFill = list.length > show.length ? "<span>Lowest " + show.length + " shown · +" + (list.length - show.length) + " more</span>" + '<button type="button" class="btn" data-goto="crit">Open all in the register</button>' : "";
+  }
+
+  function renderCharts(counts) {
+    if (!window.Chart) return;
+    var names = ["Completed", "In progress", "Not started", "Needs review"];
+    var vals = [counts.done, counts.ip, counts.ns, counts.nr];
+    var scol = ["var(--x-s-done)", "var(--x-s-ip)", "var(--x-s-ns)", "var(--x-s-nr)"];
+    var N = state.docs.length;
+    $("x-donut").setAttribute("aria-label", names.map(function (n, i) { return n + " " + vals[i]; }).join(", ") + " of " + N + " documents");
+    $("x-donut-cap").xFill = counts.done + " of " + N + " documents completed<small>Documents by status</small>";
+    if (!charts.donut) {
+      charts.donut = new Chart($("x-donut"), {
+        type: "doughnut",
+        data: { labels: names, datasets: [{ data: vals, backgroundColor: scol, borderColor: "var(--x-surface)", borderWidth: 2 }] },
+        options: { cutout: "62%", plugins: { legend: { position: "bottom" }, datalabels: Hark.labels.percent } }
+      });
+    } else { charts.donut.data.datasets[0].data = vals; charts.donut.update(); }
+
+    var cats = state.cats.filter(function (c) { return state.docs.some(function (d) { return d.cat === c.name; }); });
+    var labels = cats.map(function (c) { return c.short; });
+    var data = cats.map(function (c) { return avg(state.docs.filter(function (d) { return d.cat === c.name; })); });
+    charts.barColors = cats.map(ctok);
+    charts.barNames = cats.map(function (c) { return c.code + " · " + c.name; });
+    if (data.length) {
+      var hi = data.indexOf(Math.max.apply(null, data)), lo = data.indexOf(Math.min.apply(null, data));
+      $("x-bars-cap").xFill = labels[hi] + " leads at " + data[hi] + "%; " + labels[lo] + " trails at " + data[lo] + "%<small>Average completion of each category's documents, %</small>";
+      $("x-bars").setAttribute("aria-label", cats.map(function (c, i) { return c.short + " " + data[i] + "%"; }).join(", "));
+    }
+    if (!charts.bars) {
+      charts.bars = new Chart($("x-bars"), {
+        type: "bar",
+        data: { labels: labels, datasets: [{ label: "Completion", data: data, backgroundColor: function (ctx) { return charts.barColors[ctx.dataIndex] || "var(--chart-muted)"; } }] },
+        options: {
+          indexAxis: "y",
+          scales: { x: { min: 0, max: 100, ticks: { callback: function (v) { return v + "%"; } } } },
+          plugins: {
+            legend: { display: false },
+            datalabels: Object.assign({}, Hark.labels.values, { formatter: function (v) { return v + "%"; } }),
+            tooltip: { callbacks: { title: function (items) { return charts.barNames[items[0].dataIndex]; }, label: function (ctx) { return ctx.raw + "% complete"; } } }
+          }
+        }
+      });
+    } else { charts.bars.data.labels = labels; charts.bars.data.datasets[0].data = data; charts.bars.update(); }
+  }
+
+  function opts(list, val, all) {
+    return '<option value="">' + all + "</option>" + list.map(function (v) { return '<option value="' + esc(v) + '"' + (v === val ? " selected" : "") + ">" + esc(v) + "</option>"; }).join("");
+  }
+  function owners() { var o = []; state.docs.forEach(function (d) { if (d.owner && o.indexOf(d.owner) < 0) o.push(d.owner); }); return o.sort(); }
+  function renderFilters() {
+    if (view.cat && !catBy(view.cat)) view.cat = "";
+    var ow = owners();
+    if (view.owner && ow.indexOf(view.owner) < 0) view.owner = "";
+    $("x-fcat").xFill = '<option value="">All categories</option>' + state.cats.map(function (c) { return '<option value="' + esc(c.name) + '"' + (c.name === view.cat ? " selected" : "") + ">" + esc(c.code + " · " + c.name) + "</option>"; }).join("");
+    $("x-fstat").xFill = opts(STATUS.concat(Object.keys(DUEQ)), view.status, "All statuses");
+    $("x-fprio").xFill = opts(PRIO, view.prio, "All priorities");
+    $("x-fown").xFill = opts(ow, view.owner, "All owners");
+    $("x-sort").value = view.sort;
+    $("x-owners").xFill = ow.map(function (o) { return '<option value="' + esc(o) + '">'; }).join("");
+  }
+
+  function filtered() {
+    var q = view.q.trim().toLowerCase();
+    var list = state.docs.filter(function (d) {
+      if (view.cat && d.cat !== view.cat) return false;
+      if (view.owner && d.owner !== view.owner) return false;
+      if (view.prio && d.prio !== view.prio) return false;
+      if (DUEQ[view.status] ? !DUEQ[view.status](d) : view.status && d.status !== view.status) return false;
+      if (q && (d.code + " " + d.name + " " + d.cat + " " + d.owner + " " + d.prio + " " + d.notes + " " + d.files.map(function (f) { return f.name; }).join(" ")).toLowerCase().indexOf(q) < 0) return false;
+      return true;
+    });
+    var s = view.sort;
+    function byDue(a, b) { var x = a.due || "9999", y = b.due || "9999"; return x < y ? -1 : x > y ? 1 : 0; }
+    list.sort(function (a, b) {
+      var r = 0;
+      if (s === "code-asc") r = a.code.localeCompare(b.code, undefined, { numeric: true });
+      else if (s === "prio") r = PRIO.indexOf(a.prio) - PRIO.indexOf(b.prio) || byDue(a, b);
+      else if (s.indexOf("due") === 0) r = byDue(a, b);
+      else r = a.pct - b.pct;
+      if (s.slice(-4) === "desc") r = -r;
+      return r || a.code.localeCompare(b.code, undefined, { numeric: true });
+    });
+    return list;
+  }
+
+  function td(label, html, cls) { return '<td data-label="' + label + '"' + (cls ? ' class="' + cls + '"' : "") + ">" + html + "</td>"; }
+  function row(d) {
+    var late = isLate(d), overdueBy = late ? days(d.due, TODAY) : 0, c = catBy(d.cat);
+    var files = d.files.map(fileItem).join("");
+    var inA = staged(d.id);
+    return '<tr' + (late ? ' class="x-late"' : "") + ' data-id="' + esc(d.id) + '">' +
+      td("Select", '<input class="x-sel" type="checkbox" data-sel' + (sel[d.id] ? " checked" : "") + ' aria-label="Select ' + esc(d.name) + '" />') +
+      td("Code", codeBtn(d)) +
+      '<th scope="row">' + esc(d.name) + (d.notes ? "<small>" + esc(d.notes) + "</small>" : "") +
+        (late ? '<span class="x-od">Overdue · ' + plural(overdueBy, "day") + "</span>" : "") +
+        (inA ? ' <span class="x-mini x-mini--audit">In Audit Folder</span>' : "") + "</th>" +
+      td("Category", '<span class="x-catlabel" style="' + cstyle(d.cat) + '" title="' + esc(d.cat) + '"><i></i>' + esc(c ? c.short : d.cat) + "</span>") +
+      td("Priority", prPill(d.prio)) +
+      td("Frequency", esc(d.freq)) +
+      td("Owner", esc(d.owner || "—")) +
+      td("Due date", '<span class="x-nowrap">' + fmt(d.due) + "</span>") +
+      td("Status", stPill(d.status)) +
+      td("Completion", comp(d)) +
+      td("File", '<div class="x-files">' + files + '<button type="button" class="btn" data-act="attach" aria-label="Attach file to ' + esc(d.name) + '">' + (d.files.length ? "+ Attach" : "Attach") + "</button></div>") +
+      td("Last updated", '<span class="x-nowrap">' + fmt(d.updated) + "</span>", "muted") +
+      td("Actions", '<div class="x-acts"><button type="button" class="btn" data-act="edit" aria-label="Edit ' + esc(d.name) + '">Edit</button>' +
+        (inA ? "" : '<button type="button" class="btn" data-act="audit" aria-label="Add ' + esc(d.name) + ' to Audit Folder">Add to Audit Folder</button>') +
+        (d.pct < 100 || d.status !== "Completed" ? '<button type="button" class="btn" data-act="done" aria-label="Mark ' + esc(d.name) + ' complete">Mark complete</button>' : "") +
+        '<button type="button" class="btn" data-act="del" aria-label="Delete ' + esc(d.name) + '">Delete</button></div>') +
+      "</tr>";
+  }
+  function renderTable() {
+    var list = filtered();
+    var active = view.q || view.cat || view.status || view.owner || view.prio;
+    $("x-rows").xFill = list.length ? list.map(row).join("") : '<tr><td colspan="13" class="x-empty">No documents match these filters.</td></tr>';
+    syncSel(list);
+    $("x-count").xFill = "Showing " + list.length + " of " + state.docs.length + " · readiness of shown documents " + avg(list) + "%" +
+      (active ? ' · <button type="button" class="btn" id="x-clear">Clear filters</button>' : "");
+  }
+  function renderLog() {
+    var items = state.log.slice(0, 40);
+    $("x-log").xFill = items.map(function (l, i) {
+      var d = new Date(l.t);
+      var when = d.toLocaleDateString("en-GB", { day: "numeric", month: "short" }) + ", " + pad(d.getHours()) + ":" + pad(d.getMinutes());
+      return '<li' + (i === 0 ? ' class="is-current"' : "") + '><p class="timeline__when">' + esc(when) + '</p><div class="timeline__what">' + esc(l.msg) + (l.by ? '<br><small class="muted">by ' + esc(l.by) + "</small>" : "") + "</div></li>";
+    }).join("") || '<li><p class="timeline__when">—</p><div class="timeline__what">No activity yet.</div></li>';
+  }
+
+  /* ---------- actions ---------- */
+  function label(d) { return d.code + " " + d.name; }
+  function setPct(d, pct, status) {
+    var before = d.pct, sBefore = d.status;
+    status = autoStatus(pct, status);
+    d.pct = pct;
+    d.status = status;
+    if (before !== pct || sBefore !== status) d.updated = TODAY;
+    if (rollover(d)) return;
+    if (before !== pct) log(label(d) + " set to " + pct + "%");
+    if (sBefore !== status) log(label(d) + " status changed to " + status);
+  }
+  function attachTo(d, files) { if (canEdit()) uploadMany(files, d, ""); }
+  /* ---------- Screens: one nav tab shows one screen, kept in the URL hash ---------- */
+  var SCREENS = ["overview", "register", "categories", "activity", "pack", "audit", "users", "access"], screen = "";
+  function rolesKnown() { var c = document.body.classList; return c.contains("x-r-admin") || c.contains("x-r-editor") || c.contains("x-r-viewer"); }
+  function allowed(id) {
+    var c = document.body.classList;
+    if (id === "users" || id === "access") return c.contains("x-r-admin");
+    if (id === "audit") return c.contains("x-r-admin") || c.contains("x-r-editor");
+    return SCREENS.indexOf(id) >= 0;
+  }
+  function showScreen(id, focus) {
+    var want = id;
+    if (!allowed(id)) id = SCREENS.indexOf(screen) >= 0 && allowed(screen) && SCREENS.indexOf(want) < 0 ? screen : "overview";
+    var changed = id !== screen;
+    screen = id;
+    SCREENS.forEach(function (s) { var n = $(s); if (n) n.hidden = s !== id; });
+    [].forEach.call(document.querySelectorAll("a[data-for]"), function (a) {
+      var on = a.getAttribute("data-for") === id;
+      if (on) { a.setAttribute("data-x-on", ""); a.setAttribute("aria-current", "page"); } else { a.removeAttribute("data-x-on"); a.removeAttribute("aria-current"); }
+    });
+    if (location.hash.slice(1) !== id && !/=/.test(location.hash) && (SCREENS.indexOf(want) < 0 || rolesKnown())) {
+      try { history.replaceState(null, "", "#" + id); } catch (e) { /* sandboxed frame: the screen still switches */ }
+    }
+    var seg = document.querySelector("header.nav .seg"), act = seg && seg.querySelector("a[data-x-on]");
+    if (act) seg.scrollLeft = Math.max(0, act.offsetLeft - 8);
+    if (changed || focus) window.scrollTo(0, 0);
+    if (focus) { var h = $(id).querySelector("h2"); if (h) h.focus({ preventScroll: true }); }
+    document.title = ($(id).getAttribute("data-nav") || "").replace("&amp;", "&") + " · QA Document Control · Meats 'R' Us";
+  }
+  function go(id) {
+    if (location.hash.slice(1) === id) showScreen(id, true);
+    else { try { location.hash = id; } catch (e) { showScreen(id, true); } }
+  }
+  function goRegister() { go("register"); }
+  if ("scrollRestoration" in history) history.scrollRestoration = "manual";
+  window.addEventListener("hashchange", function () { if (/=/.test(location.hash)) return; showScreen(location.hash.slice(1), true); });
+  function initScreen() { showScreen((/=/.test(location.hash) ? "" : location.hash.slice(1)) || "overview"); }
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", initScreen); else initScreen();
+  function resetView() { view.q = view.cat = view.status = view.owner = view.prio = ""; $("x-q").value = ""; }
+
+  document.addEventListener("click", function (e) {
+    var ed = e.target.closest("[data-edit]");
+    if (ed) { var doc = byId(ed.getAttribute("data-edit")); if (doc) openModal(doc); return; }
+    var g = e.target.closest("[data-goto]");
+    if (g) {
+      resetView();
+      if (g.getAttribute("data-goto") === "crit") { view.prio = "Critical"; view.sort = "pct-asc"; } else view.sort = "due-asc";
+      render(); goRegister();
+    }
+  });
+  $("x-rows").addEventListener("click", function (e) {
+    var b = e.target.closest("button[data-act]");
+    if (!b) return;
+    var d = byId(b.closest("tr").getAttribute("data-id"));
+    if (!d) return;
+    var act = b.getAttribute("data-act");
+    if (act === "edit") openModal(d);
+    else if (act === "attach") { var inp = $("x-attach"); inp.value = ""; inp.setAttribute("data-id", d.id); inp.click(); }
+    else if (act === "done") { setPct(d, 100, "Completed"); render(); }
+    else if (act === "audit") { stage([d.id]); render(); }
+    else if (act === "del") {
+      if (!isAdmin()) return;
+      var nf = d.files.length + (d.history || []).reduce(function (a, h) { return a + (h.files || []).length; }, 0);
+      ask("Delete document?", "Delete “" + label(d) + "”" + (nf ? " and its " + plural(nf, "stored file") : "") + "? This can't be undone.", "Delete document").then(function (yes) {
+        if (!yes || !state || state.docs.indexOf(d) < 0) return;
+        state.docs.splice(state.docs.indexOf(d), 1);
+        delete sel[d.id];
+        log(label(d) + " deleted" + (nf ? " with " + plural(nf, "stored file") : ""));
+        render();
+      });
+    }
+  });
+  $("x-attach").addEventListener("change", function () {
+    var d = byId(this.getAttribute("data-id"));
+    if (d && this.files.length) attachTo(d, this.files);
+  });
+  $("x-kpis").addEventListener("click", function (e) {
+    var b = e.target.closest(".x-kpi");
+    if (!b) return;
+    var f = b.getAttribute("data-kpi"), on = b.getAttribute("aria-pressed") === "true";
+    resetView();
+    if (!on && f === "Critical") view.prio = "Critical";
+    else if (!on && f !== "all") view.status = f;
+    render();
+    if (!on) goRegister();
+  });
+  $("x-today").addEventListener("click", function (e) {
+    var b = e.target.closest("[data-pct]");
+    if (!b) return;
+    var d = byId(b.closest("li").getAttribute("data-id"));
+    if (d) { setPct(d, +b.getAttribute("data-pct"), d.status); render(); }
+  });
+  $("x-banner").addEventListener("click", function (e) {
+    var b = e.target.closest("button");
+    if (!b) return;
+    if (b.id === "x-b-close") { bannerOff = true; renderBanner(); return; }
+    resetView(); view.status = b.getAttribute("data-due"); view.sort = "due-asc";
+    render(); goRegister();
+  });
+  $("x-cats").addEventListener("click", function (e) {
+    var b = e.target.closest(".x-cat");
+    if (!b) return;
+    var c = b.getAttribute("data-cat");
+    resetView(); view.cat = c;
+    render(); goRegister();
+  });
+  $("x-q").addEventListener("input", function () { view.q = this.value; renderTable(); });
+  $("x-fcat").addEventListener("change", function () { view.cat = this.value; render(); });
+  $("x-fstat").addEventListener("change", function () { view.status = this.value; render(); });
+  $("x-fprio").addEventListener("change", function () { view.prio = this.value; render(); });
+  $("x-fown").addEventListener("change", function () { view.owner = this.value; renderTable(); });
+  $("x-sort").addEventListener("change", function () { view.sort = this.value; renderTable(); });
+  $("x-count").addEventListener("click", function (e) {
+    if (!e.target.closest("#x-clear")) return;
+    resetView();
+    render();
+  });
+  $("x-insp").addEventListener("change", function () {
+    if (!isDate(this.value)) return;
+    if (this.value !== state.inspection) { state.inspection = this.value; log("Next inspection date set to " + fmt(this.value)); render(); }
+  });
+
+  /* ---------- modal ---------- */
+  var modal = $("x-modal");
+  function suggestCode() {
+    if (editingId || codeTouched) return;
+    var v = $("x-m-cat").value, c = catBy(v);
+    $("x-m-code").value = c ? nextCode(c.code) : "";
+  }
+  function openModal(d) {
+    editingId = d ? d.id : null;
+    codeTouched = !!d;
+    pendingFiles = [];
+    modalFiles = d ? d.files.slice() : [];
+    $("x-m-title").textContent = d ? "Edit " + d.code : "Add document";
+    $("x-m-name").value = d ? d.name : "";
+    $("x-m-cat").xFill = state.cats.map(function (c) { return '<option value="' + esc(c.name) + '">' + esc(c.code + " · " + c.name) + "</option>"; }).join("") + '<option value="__new">+ New category…</option>';
+    $("x-m-cat").value = d ? d.cat : (view.cat || state.cats[0].name);
+    $("x-m-newcat").value = "";
+    $("x-m-newcat-wrap").hidden = $("x-m-cat").value !== "__new";
+    $("x-m-code").value = d ? d.code : "";
+    suggestCode();
+    $("x-m-prio").xFill = PRIO.map(function (p) { return "<option>" + p + "</option>"; }).join("");
+    $("x-m-prio").value = d ? d.prio : "Normal";
+    $("x-m-freq").xFill = FREQ.map(function (f) { return "<option>" + f + "</option>"; }).join("");
+    $("x-m-freq").value = d ? d.freq : "Monthly";
+    $("x-m-owner").value = d ? d.owner : "";
+    dueTouched = !!d;
+    $("x-m-due").value = d ? d.due : firstDue($("x-m-freq").value);
+    var H = d && d.history ? d.history.slice().reverse() : [];
+    $("x-m-hist-wrap").hidden = !H.length;
+    $("x-m-hist").xFill = H.map(function (h) {
+      return '<li class="x-mhist"><b>Cycle due ' + fmt(h.cycle) + "</b> · completed " + fmt(h.done) + (h.by ? " by " + esc(h.by) : "") +
+        (h.files.length ? '<div class="x-files">' + h.files.map(fileItem).join("") + "</div>" : "<small>No files</small>") + "</li>";
+    }).join("");
+    $("x-m-status").xFill = STATUS.map(function (s) { return "<option>" + s + "</option>"; }).join("");
+    $("x-m-status").value = d ? d.status : "Not started";
+    $("x-m-pct").value = d ? d.pct : 0;
+    $("x-m-pct-out").textContent = (d ? d.pct : 0) + "%";
+    $("x-m-notes").value = d ? d.notes : "";
+    $("x-m-upload").value = "";
+    $("x-m-err").textContent = "";
+    renderModalFiles();
+    if (modal.showModal) modal.showModal(); else modal.setAttribute("open", "");
+    $("x-m-name").focus();
+  }
+  function closeModal() { if (modal.close) modal.close(); else modal.removeAttribute("open"); }
+  function renderModalFiles() {
+    var stored = modalFiles.map(function (f) {
+      return "<li>" + fileItem(f) + (FM[f.id] ? '<button type="button" class="btn" data-rm="' + esc(f.id) + '" aria-label="Delete ' + esc(f.name) + ' from storage">Delete</button>' : "") + "</li>";
+    });
+    var fresh = pendingFiles.map(function (f, i) {
+      var bad = checkFile(f);
+      return '<li><span class="x-fitem"><span class="x-fitem__top"><b>' + esc(f.name) + '</b></span><span class="x-fmeta">' + esc(kb(f.size) + " · " + (bad ? "Can't upload: this file " + bad : "uploads to secure storage when you press Save")) + "</span></span>" +
+        '<button type="button" class="btn" data-pend="' + i + '" aria-label="Remove ' + esc(f.name) + ' before upload">Remove</button></li>';
+    });
+    $("x-m-files").xFill = stored.concat(fresh).join("") || '<li class="muted">No files attached.</li>';
+  }
+  $("x-m-files").addEventListener("click", function (e) {
+    var p = e.target.closest("[data-pend]");
+    if (p) { pendingFiles.splice(+p.getAttribute("data-pend"), 1); renderModalFiles(); return; }
+    var b = e.target.closest("[data-rm]");
+    if (!b || !isAdmin()) return;
+    var id = b.getAttribute("data-rm");
+    b.disabled = true;
+    deleteStored(id).then(function (ok) {
+      b.disabled = false;
+      if (ok) { modalFiles = modalFiles.filter(function (f) { return f.id !== id; }); renderModalFiles(); }
+    });
+  });
+  $("x-m-upload").addEventListener("change", function () {
+    pendingFiles = pendingFiles.concat([].slice.call(this.files || []));
+    this.value = "";
+    renderModalFiles();
+  });
+  $("x-m-cat").addEventListener("change", function () {
+    $("x-m-newcat-wrap").hidden = this.value !== "__new";
+    if (this.value === "__new") { if (!codeTouched && !editingId) $("x-m-code").value = ""; $("x-m-newcat").focus(); }
+    else suggestCode();
+  });
+  $("x-m-code").addEventListener("input", function () { codeTouched = true; });
+  $("x-m-due").addEventListener("input", function () { dueTouched = true; });
+  $("x-m-freq").addEventListener("change", function () { if (!dueTouched) $("x-m-due").value = firstDue(this.value); });
+  $("x-m-pct").addEventListener("input", function () {
+    var p = +this.value, st = $("x-m-status");
+    $("x-m-pct-out").textContent = p + "%";
+    st.value = autoStatus(p, st.value);
+  });
+  $("x-m-status").addEventListener("change", function () {
+    if (this.value === "Completed") { $("x-m-pct").value = 100; $("x-m-pct-out").textContent = "100%"; }
+  });
+  $("x-m-cancel").addEventListener("click", closeModal);
+  $("x-form").addEventListener("submit", function (e) {
+    e.preventDefault();
+    if (!canEdit()) { closeModal(); return; }
+    var err = $("x-m-err");
+    var name = $("x-m-name").value.trim();
+    var cat = $("x-m-cat").value;
+    var code = $("x-m-code").value.trim().toUpperCase();
+    if (!name) { err.textContent = "Give the document a name."; $("x-m-name").focus(); return; }
+    var newCat = null;
+    if (cat === "__new") {
+      cat = $("x-m-newcat").value.trim();
+      if (!cat) { err.textContent = "Name the new category."; $("x-m-newcat").focus(); return; }
+      if (!catBy(cat)) newCat = makeCat(cat, state.cats);
+    }
+    if (!code) code = nextCode((newCat || catBy(cat)).code);
+    if (state.docs.some(function (x) { return x.code === code && x.id !== editingId; })) { err.textContent = "Code " + code + " is already used. Pick another."; $("x-m-code").focus(); return; }
+    if (newCat) { state.cats.push(newCat); log("Category added: " + newCat.code + " · " + cat); }
+    var pct = +$("x-m-pct").value, status = autoStatus(pct, $("x-m-status").value);
+    var fields = { code: code, name: name, cat: cat, prio: $("x-m-prio").value, freq: $("x-m-freq").value, owner: $("x-m-owner").value.trim(), due: $("x-m-due").value, notes: $("x-m-notes").value.trim() };
+    var d = editingId ? byId(editingId) : null;
+    if (!d) {
+      d = { id: uid("d"), pct: 0, status: "Not started", files: [], history: [], updated: TODAY };
+      for (var k in fields) d[k] = fields[k];
+      d.pct = pct; d.status = status;
+      state.docs.push(d);
+      log(label(d) + " added to " + cat + " at " + pct + "%");
+    } else {
+      var changed = ["code", "name", "cat", "prio", "freq", "owner", "due", "notes"].some(function (k) { return d[k] !== fields[k]; });
+      var oldLabel = label(d);
+      for (var k2 in fields) d[k2] = fields[k2];
+      if (changed) { d.updated = TODAY; log(oldLabel === label(d) ? label(d) + " details edited" : oldLabel + " renamed to " + label(d)); }
+    }
+    /* New files upload after the save; if this save completes a cycle, they are filed with that completed cycle. */
+    var uploads = pendingFiles.slice(), histLen = (d.history || []).length;
+    if (editingId) setPct(d, pct, status); else rollover(d);
+    var cycle = (d.history || []).length > histLen ? d.history[d.history.length - 1].cycle : "";
+    pendingFiles = [];
+    closeModal();
+    render();
+    if (uploads.length) uploadMany(uploads, d, cycle);
+  });
+  $("x-add").addEventListener("click", function () { openModal(null); });
+
+  /* ---------- audit day folder ---------- */
+  function staged(id) { return state.audit.items.some(function (i) { return i.docId === id; }); }
+  function aItem(id) { return state.audit.items.filter(function (i) { return i.id === id; })[0]; }
+  function stage(ids) {
+    var added = [];
+    ids.forEach(function (id) {
+      var d = byId(id);
+      if (!d || staged(id)) return;
+      state.audit.items.push({ id: uid("a"), docId: id, code: d.code, cat: d.cat, shown: false, finding: "" });
+      added.push(d);
+    });
+    if (added.length === 1) log(label(added[0]) + " added to Audit Folder from " + added[0].cat);
+    else if (added.length) log(added.length + " documents moved to Audit Folder");
+  }
+  function syncSel(list) {
+    var n = Object.keys(sel).length, b = $("x-bulk");
+    b.disabled = !n; b.textContent = "Move selected to Audit Folder (" + n + ")";
+    var all = $("x-selall"), shown = (list || filtered()).filter(function (d) { return sel[d.id]; }).length;
+    all.checked = !!shown && shown === (list || filtered()).length; all.indeterminate = !!shown && !all.checked;
+  }
+  function badge() {
+    if (!state || !state.audit) return;
+    var n = state.audit.items.length;
+    [].forEach.call(document.querySelectorAll('a[data-for="audit"]'), function (a) {
+      var b = a.querySelector(".x-navbadge");
+      if (!b) { b = document.createElement("span"); b.className = "x-navbadge"; a.appendChild(b); }
+      b.textContent = n;
+      a.setAttribute("aria-label", "Audit Day Folder, " + plural(n, "item"));
+    });
+  }
+  function renderAudit() {
+    var A = state.audit, items = A.items;
+    $("x-a-name").value = A.name; $("x-a-auditor").value = A.auditor; $("x-a-date").value = A.date;
+    var shown = items.filter(function (i) { return i.shown; }).length;
+    $("x-a-count").textContent = plural(items.length, "item") + " staged · " + shown + " shown to auditor";
+    $("x-a-present").disabled = $("x-a-return").disabled = !items.length;
+    var groups = [];
+    items.forEach(function (i) { if (groups.indexOf(i.cat) < 0) groups.push(i.cat); });
+    $("x-a-groups").xFill = groups.map(function (g) {
+      var list = items.filter(function (i) { return i.cat === g; }), c = catBy(g);
+      return '<div class="x-agroup" style="' + cstyle(g) + '"><p class="x-agroup__h"><span class="x-catlabel"><i></i>' + esc((c ? c.code + " · " : "") + g) + "</span><small>" + plural(list.length, "item") + '</small></p><ul class="x-list">' +
+        list.map(function (i, k) {
+          var d = byId(i.docId);
+          return '<li class="x-aitem" data-aid="' + esc(i.id) + '">' + (d ? codeBtn(d) : '<span class="x-code">' + esc(i.code) + "</span>") +
+            '<span class="x-list__name">' + esc(d ? d.name : "Removed from register") + "<small>From " + esc(i.code) + " · " + esc(g) + (d ? " · " + esc(d.status) + " · " + d.pct + "%" : "") + "</small></span>" +
+            '<label class="x-chk"><input type="checkbox" data-a="shown"' + (i.shown ? " checked" : "") + " />Shown to auditor</label>" +
+            '<input class="x-input" type="text" data-a="finding" value="' + esc(i.finding) + '" placeholder="Finding / comment" aria-label="Finding for ' + esc(i.code) + '" />' +
+            '<div class="x-acts"><button type="button" class="btn" data-a="up"' + (k ? "" : " disabled") + ' aria-label="Move ' + esc(i.code) + ' up">↑</button>' +
+            '<button type="button" class="btn" data-a="down"' + (k < list.length - 1 ? "" : " disabled") + ' aria-label="Move ' + esc(i.code) + ' down">↓</button>' +
+            '<button type="button" class="btn" data-a="ret">Return to folder</button></div></li>';
+        }).join("") + "</ul></div>";
+    }).join("") || '<p class="x-empty">The folder is empty. Use “Add to Audit Folder” in the register, or tick rows and move them in bulk.</p>';
+    var H = state.sessions;
+    $("x-a-hist-n").textContent = plural(H.length, "session");
+    $("x-a-hist").xFill = H.map(function (s) {
+      var sh = s.items.filter(function (i) { return i.shown; }).length, fi = s.items.filter(function (i) { return i.finding; }).length;
+      return "<li><details><summary><b>" + esc(s.name) + "</b> · " + fmt(s.date) + " · " + esc(s.auditor || "No auditor named") + "<small>" + plural(s.items.length, "item") + " · " + sh + " shown · " + plural(fi, "finding") + "</small></summary><ul>" +
+        s.items.map(function (i) { return "<li><b>" + esc(i.code) + "</b> " + esc(i.name) + ' <span class="muted">(' + esc(i.cat) + ")</span> · " + (i.shown ? "Shown" : "Not shown") + (i.finding ? " · " + esc(i.finding) : "") + "</li>"; }).join("") + "</ul></details></li>";
+    }).join("") || '<li class="x-empty">No sessions closed yet.</li>';
+    badge();
+  }
+  $("x-rows").addEventListener("change", function (e) {
+    var c = e.target.closest("[data-sel]");
+    if (!c) return;
+    var id = c.closest("tr").getAttribute("data-id");
+    if (c.checked) sel[id] = 1; else delete sel[id];
+    syncSel();
+  });
+  $("x-selall").addEventListener("change", function () {
+    var on = this.checked;
+    filtered().forEach(function (d) { if (on) sel[d.id] = 1; else delete sel[d.id]; });
+    renderTable();
+  });
+  $("x-bulk").addEventListener("click", function () { stage(Object.keys(sel)); sel = {}; render(); });
+  [["x-a-name", "name"], ["x-a-auditor", "auditor"], ["x-a-date", "date"]].forEach(function (p) {
+    $(p[0]).addEventListener("input", function () { state.audit[p[1]] = this.value; persist(); });
+  });
+  $("x-a-groups").addEventListener("input", function (e) {
+    var li = e.target.closest("[data-aid]"), i = li && aItem(li.getAttribute("data-aid"));
+    if (!i) return;
+    if (e.target.getAttribute("data-a") === "finding") i.finding = e.target.value;
+    if (e.target.getAttribute("data-a") === "shown") i.shown = e.target.checked;
+    persist();
+    if (e.target.type === "checkbox") renderAudit();
+  });
+  $("x-a-groups").addEventListener("click", function (e) {
+    var b = e.target.closest("button[data-a]");
+    if (!b) return;
+    var items = state.audit.items, i = aItem(b.closest("[data-aid]").getAttribute("data-aid")), a = b.getAttribute("data-a"), at = items.indexOf(i);
+    if (a === "ret") { items.splice(at, 1); log(i.code + " returned to " + i.cat); render(); return; }
+    var step = a === "up" ? -1 : 1;
+    for (var j = at + step; j >= 0 && j < items.length; j += step) if (items[j].cat === i.cat) { items[at] = items[j]; items[j] = i; break; }
+    renderAudit(); persist();
+  });
+  $("x-a-return").addEventListener("click", function () {
+    $("x-a-confirm-msg").textContent = "Return all " + plural(state.audit.items.length, "item") + " to their original folders and save this session to history?";
+    $("x-a-confirm").hidden = false; $("x-a-no").focus();
+  });
+  $("x-a-no").addEventListener("click", function () { $("x-a-confirm").hidden = true; });
+  $("x-a-yes").addEventListener("click", function () {
+    var A = state.audit;
+    var s = { t: Date.now(), name: A.name || "Audit day", auditor: A.auditor, date: A.date, items: A.items.map(function (i) {
+      var d = byId(i.docId); return { code: i.code, name: d ? d.name : "Removed from register", cat: i.cat, shown: i.shown, finding: i.finding };
+    }) };
+    state.sessions.unshift(s);
+    A.items = [];
+    $("x-a-confirm").hidden = true;
+    log('Audit session "' + s.name + '" closed: ' + plural(s.items.length, "item") + " returned to original folders, " + s.items.filter(function (i) { return i.shown; }).length + " shown, " + plural(s.items.filter(function (i) { return i.finding; }).length, "finding"));
+    render();
+  });
+
+  /* presenter */
+  var pres = $("x-present");
+  function renderPresent() {
+    var items = state.audit.items, i = items[pIdx], d = byId(i.docId), c = catBy(i.cat);
+    $("x-p-count").textContent = (state.audit.name || "Audit day") + " · " + (pIdx + 1) + " of " + items.length;
+    $("x-p-prev").disabled = !pIdx; $("x-p-next").disabled = pIdx >= items.length - 1;
+    var meta = d ? [["Category", (c ? c.code + " · " : "") + i.cat], ["Priority", d.prio], ["Status", d.status], ["Completion", d.pct + "%"], ["Owner", d.owner || "—"], ["Due date", fmt(d.due)], ["Frequency", d.freq], ["Last updated", fmt(d.updated)]] : [["Category", i.cat]];
+    var files = d ? d.files.map(fileItem).join("") : "";
+    $("x-p-body").xFill = '<span class="x-catlabel" style="' + cstyle(i.cat) + '"><i></i>' + esc(i.code) + "</span><h2>" + esc(d ? d.name : "Removed from register") + "</h2>" +
+      '<dl class="x-pmeta">' + meta.map(function (m) { return "<div><dt>" + m[0] + "</dt><dd>" + esc(m[1]) + "</dd></div>"; }).join("") + "</dl>" +
+      (d && d.notes ? '<p class="x-note">' + esc(d.notes) + "</p>" : "") +
+      '<label class="x-chk"><input type="checkbox" id="x-p-shown"' + (i.shown ? " checked" : "") + " />Shown to auditor</label>" +
+      '<label class="x-field">Finding / comment<textarea class="x-input" id="x-p-find" rows="2">' + esc(i.finding) + "</textarea></label>" +
+      '<div class="x-pfiles">' + (files || '<p class="muted">No files attached.</p>') + "</div>";
+    $("x-p-shown").addEventListener("change", function () { i.shown = this.checked; persist(); });
+    $("x-p-find").addEventListener("input", function () { i.finding = this.value; persist(); });
+  }
+  function present(on) {
+    if (on && !state.audit.items.length) return;
+    pres.hidden = !on;
+    document.body.style.overflow = on ? "hidden" : "";
+    if (on) { pIdx = 0; renderPresent(); $("x-p-exit").focus(); log("Audit Folder presented" + (state.audit.auditor ? " to " + state.audit.auditor : "")); persist(); }
+    else { render(); $("x-a-present").focus(); }
+  }
+  function step(n) { var m = pIdx + n; if (m >= 0 && m < state.audit.items.length) { pIdx = m; renderPresent(); } }
+  $("x-a-present").addEventListener("click", function () { present(true); });
+  $("x-p-exit").addEventListener("click", function () { present(false); });
+  $("x-p-prev").addEventListener("click", function () { step(-1); });
+  $("x-p-next").addEventListener("click", function () { step(1); });
+  document.addEventListener("keydown", function (e) {
+    if (pres.hidden || viewer.open || askDlg.open) return;
+    if (e.key === "Escape") present(false);
+    else if (/^(INPUT|TEXTAREA)$/.test(e.target.tagName)) return;
+    else if (e.key === "ArrowRight") step(1);
+    else if (e.key === "ArrowLeft") step(-1);
+  });
+  document.addEventListener("DOMContentLoaded", badge);
+  window.addEventListener("load", badge);
+
+  /* ---------- export, print, backup ---------- */
+  function download(name, blob) {
+    var url = URL.createObjectURL(blob), a = document.createElement("a");
+    a.href = url; a.download = name; a.style.display = "none";
+    document.body.appendChild(a); a.click();
+    setTimeout(function () { a.remove(); URL.revokeObjectURL(url); }, 1000);
+  }
+  function csvCell(v) { v = String(v == null ? "" : v); return /[",\n\r]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v; }
+  $("x-csv").addEventListener("click", function () {
+    var head = ["Document code", "Document / Form", "Category", "Priority", "Frequency", "Owner", "Due date", "Status", "Completion %", "Overdue", "Files", "Last updated", "Notes"];
+    var rows = filtered().map(function (d) {
+      return [d.code, d.name, d.cat, d.prio, d.freq, d.owner, d.due, d.status, d.pct, isLate(d) ? "Yes" : "No", d.files.map(function (f) { return f.name; }).join("; "), d.updated, d.notes];
+    });
+    var csv = "\ufeff" + [head].concat(rows).map(function (r) { return r.map(csvCell).join(","); }).join("\r\n");
+    download("meats-r-us-qa-register-" + TODAY + ".csv", new Blob([csv], { type: "text/csv;charset=utf-8" }));
+    log("Register exported to CSV (" + plural(rows.length, "document") + ")");
+    render();
+  });
+  $("x-print-btn").addEventListener("click", function () {
+    var overall = avg(state.docs);
+    $("x-print-meta").textContent = "Next inspection: " + fmtLong(state.inspection) + " · Overall readiness " + overall + "% · " + plural(state.docs.length, "document") + " · Printed " + fmt(TODAY);
+    var html = "";
+    state.cats.forEach(function (c) {
+      var list = state.docs.filter(function (d) { return d.cat === c.name; })
+        .sort(function (a, b) { return a.code.localeCompare(b.code, undefined, { numeric: true }); });
+      if (!list.length) return;
+      html += '<h2 style="--c:' + esc(c.color) + '">' + esc(c.code + " · " + c.name) + " — " + avg(list) + "%</h2><table><thead><tr><th>Done</th><th>Code</th><th>Document / Form</th><th>Priority</th><th>Owner</th><th>Due</th><th>Status</th><th>Completion</th><th>Attached files</th></tr></thead><tbody>" +
+        list.map(function (d) {
+          return '<tr><td class="x-box">' + (d.pct === 100 ? "☑" : "☐") + "</td><td>" + esc(d.code) + "</td><th>" + esc(d.name) + "</th><td>" + esc(d.prio) + "</td><td>" + esc(d.owner) + "</td><td>" + fmt(d.due) + (isLate(d) ? " (overdue)" : "") + "</td><td>" + esc(d.status) + "</td><td>" + d.pct + "%</td><td>" +
+            (d.files.length ? d.files.map(function (f) { return esc(f.name); }).join("<br>") : "None attached") + "</td></tr>";
+        }).join("") + "</tbody></table>";
+    });
+    $("x-print-body").xFill = html;
+    window.print();
+  });
+  $("x-save").addEventListener("click", function () {
+    var data = { app: "meats-r-us-qa", version: FORMAT, saved: new Date().toISOString(), inspection: state.inspection, cats: state.cats, docs: state.docs, log: state.log, seq: state.seq, audit: state.audit, sessions: state.sessions };
+    download("meats-r-us-qa-backup-" + TODAY + ".json", new Blob([JSON.stringify(data)], { type: "application/json" }));
+    log("Backup saved");
+    render();
+  });
+  $("x-load").addEventListener("change", function () {
+    var file = this.files[0], inp = this;
+    if (!file || !isAdmin()) return;
+    var r = new FileReader();
+    r.onload = function () {
+      try {
+        var d = JSON.parse(r.result);
+        if (!d || !Array.isArray(d.docs)) throw new Error("bad");
+        var next = normalize(d);
+        /* Files carried inside an older backup are taken out of the record and uploaded to secure storage. */
+        var queue = [];
+        next.docs.forEach(function (x) {
+          [{ list: x.files, cycle: "" }].concat((x.history || []).map(function (h) { return { list: h.files, cycle: h.cycle }; })).forEach(function (s) {
+            for (var i = s.list.length - 1; i >= 0; i--) if (s.list[i].data) { queue.unshift({ doc: x, cycle: s.cycle, f: s.list[i] }); s.list.splice(i, 1); }
+          });
+        });
+        state = next;
+        sel = {};
+        resetView();
+        var legacy = state.docs.filter(function (x) { return x.cat === LEGACY.name; }).length;
+        log("Backup loaded from " + file.name + " (" + plural(state.docs.length, "document") + ((+d.version || 1) < FORMAT ? ", upgraded from format " + (+d.version || 1) : "") + (legacy ? ", " + legacy + " in Legacy" : "") + (queue.length ? ", " + plural(queue.length, "file") + " moving to secure storage" : "") + ")");
+        render();
+        queue.reduce(function (p, q) {
+          return p.then(function () {
+            var blob;
+            try { blob = new File([unb64(q.f.data.slice(q.f.data.indexOf(",") + 1))], q.f.name, { type: q.f.type || "" }); } catch (err) { return null; }
+            return uploadOne(blob, q.doc.id, q.cycle);
+          });
+        }, Promise.resolve()).then(function () { if (queue.length && state) render(); });
+      } catch (e) { window.alert("That file isn't a backup from this dashboard."); }
+      inp.value = "";
+    };
+    r.readAsText(file);
+  });
+
+  /* ---------- access control ---------- */
+  var APP = window.Hark && window.Hark.app;
+  var ROLE_NAME = { admin: "Admin", editor: "Editor", viewer: "Viewer" };
+  function rid(p) { return p + Date.now().toString(36) + Math.random().toString(36).slice(2, 8); }
+  function el(tag, text, cls) { var n = document.createElement(tag); if (text != null) n.textContent = text; if (cls) n.className = cls; return n; }
+  function stamp(t) { var d = new Date(t); return isNaN(d) ? "" : d.toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" }) + ", " + pad(d.getHours()) + ":" + pad(d.getMinutes()); }
+  function errText(e) {
+    var c = e && e.code;
+    return c === "sign_in" ? "Your session ended – sign in again." : c === "not_viewer" ? "You don't have access to this page." : c === "rate_limited" ? "Too many changes just now – try again in a moment." : c === "daily_limit" ? "This page has reached its limit for today." : c === "timeout" ? "The server took too long – try again." : "Couldn't reach the server – try again.";
+  }
+  function lock(head, msg) {
+    document.body.classList.add("x-locked");
+    $("x-lock-h").textContent = head;
+    $("x-lock-msg").textContent = msg || "";
+  }
+  function logAccess(kind, file, doc) {
+    if (!APP || document.body.classList.contains("x-locked")) return;
+    APP.run("log_access", { id: rid("a"), kind: kind, file: String(file || "").slice(0, 200), doc: String(doc || "").slice(0, 200) }).catch(function () {});
+  }
+  /* File views, downloads, uploads and deletes are logged by the server inside each file action. */
+  $("x-csv").addEventListener("click", function () { logAccess("export", "Register CSV", ""); });
+  $("x-save").addEventListener("click", function () { logAccess("export", "Full backup file", ""); });
+  $("x-print-btn").addEventListener("click", function () { logAccess("export", "Printed inspection checklist", ""); });
+  $("x-a-present").addEventListener("click", function () { if (state.audit.items.length) logAccess("view", "Audit Folder presented (" + plural(state.audit.items.length, "document") + ")", state.audit.name || ""); });
+
+  function applyRole() {
+    var b = document.body;
+    b.classList.remove("x-r-admin", "x-r-editor", "x-r-viewer");
+    b.classList.add("x-r-" + ME.role);
+    $("x-who").replaceChildren(document.createTextNode("Signed in as " + ME.label + " · "), el("b", ROLE_NAME[ME.role] + (ME.owner ? " (owner)" : "")));
+    showScreen((/=/.test(location.hash) ? "" : location.hash.slice(1)) || screen || "overview");
+    $("x-insp").disabled = !canEdit();
+    [].forEach.call(document.querySelectorAll("#x-form .x-input, #x-form .x-range"), function (n) { n.disabled = !canEdit(); });
+    $("x-m-cancel").textContent = canEdit() ? "Cancel" : "Close";
+  }
+
+  /* ---------- Users & Access (Admin) ---------- */
+  var adm = { users: [], requests: [], log: [] };
+  function umsg(text, err) { var m = $("x-u-msg"); m.textContent = text || ""; m.setAttribute("data-s", err ? "err" : ""); }
+  function roleSelect(val, label) {
+    var s = el("select", null, "x-input"); s.setAttribute("aria-label", label);
+    ["viewer", "editor", "admin"].forEach(function (r) { var o = el("option", ROLE_NAME[r]); o.value = r; if (r === val) o.selected = true; s.appendChild(o); });
+    return s;
+  }
+  function cell(row, content, labelText) { var td = el("td"); if (labelText) td.setAttribute("data-label", labelText); if (typeof content === "string") td.textContent = content; else if (content) td.appendChild(content); row.appendChild(td); return td; }
+  function adminRun(action, input, btn, okText) {
+    if (btn) btn.disabled = true;
+    umsg("Saving…");
+    return APP.run(action, input).then(function (r) {
+      if (r && r.outcome === "refused") { umsg(r.refusal || "Not allowed.", true); if (btn) btn.disabled = false; return; }
+      umsg(okText || "Saved ✓");
+      if (r && r.data) applyData(r.data, true);
+    }, function (e) { umsg(errText(e), true); if (btn) btn.disabled = false; reload(); });
+  }
+  function renderUsers() {
+    var tb = $("x-u-list"); tb.innerHTML = "";
+    var own = el("tr");
+    var th = el("th"); th.scope = "row"; th.textContent = adm.owner ? (adm.owner.name || adm.owner.email) : "Owner"; th.appendChild(el("small", (adm.owner && adm.owner.name ? adm.owner.email + " · " : "") + "Owner · always Admin – cannot be removed")); own.appendChild(th);
+    cell(own, "Admin", "Role"); cell(own, "Yes", "Signed in"); cell(own, "—", "Added"); cell(own, "", "Actions");
+    tb.appendChild(own);
+    adm.users.forEach(function (u) {
+      var tr = el("tr");
+      var h = el("th"); h.scope = "row"; h.textContent = u.name || u.email; if (u.name) h.appendChild(el("small", u.email)); tr.appendChild(h);
+      var sel = roleSelect(u.role, "Role for " + u.email);
+      sel.addEventListener("change", function () { adminRun("set_user", { email: u.email, role: sel.value }, sel, u.email + " is now " + ROLE_NAME[sel.value] + " ✓"); });
+      cell(tr, sel, "Role");
+      cell(tr, u.linked ? "Yes" : "Not yet – applies when they sign up", "Signed in");
+      cell(tr, (u.added ? stamp(u.added) : "—") + (u.addedBy ? " · " + u.addedBy : ""), "Added");
+      var acts = el("div", null, "x-acts"), rm = el("button", "Remove", "btn"); rm.type = "button";
+      rm.addEventListener("click", function () {
+        acts.replaceChildren(el("span", "Remove " + u.email + "?"));
+        var yes = el("button", "Yes, remove", "x-primary"), no = el("button", "Cancel", "btn"); yes.type = no.type = "button";
+        yes.addEventListener("click", function () { adminRun("remove_user", { id: u.id, email: u.email }, yes, u.email + " removed ✓"); });
+        no.addEventListener("click", renderUsers);
+        acts.appendChild(yes); acts.appendChild(no);
+      });
+      acts.appendChild(rm); cell(tr, acts, "Actions");
+      tb.appendChild(tr);
+    });
+    $("x-u-n").textContent = plural(adm.users.length + 1, "person");
+    var rq = $("x-u-req"); rq.innerHTML = "";
+    $("x-u-req-wrap").hidden = !adm.requests.length;
+    $("x-u-req-n").textContent = adm.requests.length ? plural(adm.requests.length, "request") : "";
+    adm.requests.forEach(function (q) {
+      var tr = el("tr");
+      var h = el("th", q.name || "No name given"); h.scope = "row"; tr.appendChild(h);
+      var em = el("input", null, "x-input"); em.type = "email"; em.value = q.email || ""; em.placeholder = "Their email"; em.setAttribute("aria-label", "Email for " + (q.name || "this person"));
+      cell(tr, em, "Email");
+      cell(tr, stamp(q.requested), "Requested");
+      var rs = roleSelect("viewer", "Role for " + (q.name || "this person")); cell(tr, rs, "Role");
+      var acts = el("div", null, "x-acts"), ok = el("button", "Approve", "x-primary"), no = el("button", "Decline", "btn"); ok.type = no.type = "button";
+      ok.addEventListener("click", function () { adminRun("approve_request", { ref: q.ref, email: em.value.trim(), role: rs.value }, ok, (q.name || "User") + " approved ✓"); });
+      no.addEventListener("click", function () { adminRun("deny_request", { ref: q.ref }, no, "Request declined"); });
+      acts.appendChild(ok); acts.appendChild(no); cell(tr, acts, "Actions");
+      rq.appendChild(tr);
+    });
+    var al = $("x-al"); al.innerHTML = "";
+    var KIND = { open: "Signed in", view: "Viewed", download: "Downloaded", upload: "Uploaded", delete: "Deleted file", export: "Exported", access: "Access change" };
+    adm.log.forEach(function (l) {
+      var tr = el("tr"), h = el("th", stamp(l.t)); h.scope = "row"; tr.appendChild(h);
+      var u = cell(tr, l.who, "User"); if (l.role) u.appendChild(el("small", " · " + (ROLE_NAME[l.role] || l.role), "muted"));
+      cell(tr, KIND[l.kind] || l.kind, "Event"); cell(tr, l.detail || "", "Detail");
+      al.appendChild(tr);
+    });
+    if (!adm.log.length) { var tr0 = el("tr"); var td0 = cell(tr0, "No access recorded yet."); td0.colSpan = 4; al.appendChild(tr0); }
+  }
+  $("x-u-add").addEventListener("click", function () {
+    var email = $("x-u-email").value.trim(), btn = this;
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) { umsg("Enter the person's email address.", true); return; }
+    adminRun("set_user", { email: email, role: $("x-u-role").value }, btn, email + " added as " + ROLE_NAME[$("x-u-role").value] + " ✓").then(function () { btn.disabled = false; $("x-u-email").value = ""; });
+  });
+  $("x-u-email").addEventListener("keydown", function (e) { if (e.key === "Enter") $("x-u-add").click(); });
+
+  /* ---------- open ---------- */
+  var first = true;
+  function applyData(data, adminOnly) {
+    if (!data || data.access !== "ok") { showGate(data || {}); return; }
+    ME = { role: data.me.role, label: data.me.label, owner: !!data.me.owner, email: data.me.email };
+    if (isAdmin()) { adm.owner = data.owner || null; adm.users = data.users || []; adm.requests = data.requests || []; adm.log = data.accessLog || []; renderUsers(); }
+    if (Array.isArray(data.files)) { FM = {}; data.files.forEach(function (f) { if (f && f.id) FM[f.id] = f; }); }
+    if (data.storage) {
+      ["maxFile", "maxTotal", "used", "chunkBytes"].forEach(function (k) { if (+data.storage[k] >= 0) LIM[k] = +data.storage[k]; });
+      if (Array.isArray(data.storage.types)) LIM.types = data.storage.types;
+      $("x-m-limits").textContent = "Up to " + kb(LIM.maxFile) + " per file, " + kb(LIM.maxTotal) + " of storage in total (" + kb(LIM.used) + " used). PDF, Word (.docx), Excel (.xlsx) and images (JPG, PNG, GIF, WebP, BMP, HEIC, TIFF). New files upload to secure storage when you press Save; only an Admin can delete a stored file.";
+    }
+    if (adminOnly) return;
+    var d = data.state;
+    if (d && Array.isArray(d.docs)) {
+      state = normalize(d); sel = {};
+      sv.last = JSON.stringify(snapshot().data);
+    }
+    document.body.classList.remove("x-locked");
+    applyRole();
+    sv.ready = canEdit();
+    render();
+    if (!canEdit()) setSave("Read-only · Viewer access", "ok");
+    else if (!sv.timer && !sv.busy) setSave("Saved ✓", "ok");
+    if (first) { first = false; APP.run("check_in", { id: rid("o") }).catch(function () {}); }
+    /* First Admin load after the switch to file storage: the server moves embedded files out of the record. */
+    if (false) {
+      migrating = true;
+      var mx = xfer("Moving attached files into secure storage", "mig"); mx.msg = "Moving files out of the dashboard record…"; drawXfer();
+      APP.run("migrate_files", {}).then(function (r) {
+        if (r && r.outcome === "saved") { xferEnd(mx, "ok", "Attached files are now in secure storage ✓"); applyData(r.data); }
+        else xferEnd(mx, "err", (r && r.refusal) || "Moving files was refused.");
+      }, function (e) { xferEnd(mx, "err", errText(e)); }).then(function () { migrating = false; });
+    }
+  }
+  var migrating = false;
+  function showGate(data) {
+    state = null;
+    if (data.access === "pending" || data.access === "removed") {
+      lock(data.access === "removed" ? "No access" : "Waiting for approval",
+        "Signed in as " + (data.name ? data.name + " · " : "") + (data.email || "") + ". " +
+        (data.access === "removed" ? "Your access has been removed. Ask the Head of QA if you think this is a mistake." : "The Head of QA has your request. You'll see the dashboard as soon as an Admin approves you."));
+      authView("wait");
+    } else {
+      lock("Sign in", "Authorised Meats 'R' Us personnel only. No dashboard data is shown until you sign in and an Admin has approved you.");
+      authView("in");
+    }
+  }
+  function note(t, bad) { var n = $("x-lock-note"); n.textContent = t || ""; n.setAttribute("data-s", bad ? "err" : ""); }
+  function authView(v) {
+    ["in", "up", "forgot", "new"].forEach(function (k) { $("x-auth-" + k).hidden = k !== v; });
+    $("x-lock-acts").hidden = v !== "wait";
+    $("x-signout").hidden = true;
+  }
+  [].forEach.call(document.querySelectorAll("[data-go]"), function (b) {
+    b.addEventListener("click", function () {
+      var v = b.getAttribute("data-go"); note("");
+      $("x-lock-h").textContent = v === "up" ? "Create an account" : v === "forgot" ? "Reset your password" : "Sign in";
+      $("x-lock-msg").textContent = v === "up" ? "After you confirm your email, the Head of QA approves your access and role." : v === "forgot" ? "We'll email you a link to set a new password." : "Authorised Meats 'R' Us personnel only.";
+      authView(v);
+    });
+  });
+  var SB = window.QA && QA.sb, HOME = location.origin + location.pathname;
+  function busy(btn, on, text) { btn.disabled = on; if (text) btn.textContent = text; }
+  $("x-auth-in").addEventListener("submit", function (e) {
+    e.preventDefault();
+    var btn = $("x-in-btn"), email = $("x-in-email").value.trim(), pass = $("x-in-pass").value;
+    if (!email || !pass) { note("Enter your email and password.", true); return; }
+    busy(btn, true, "Signing in…"); note("");
+    SB.auth.signInWithPassword({ email: email, password: pass }).then(function (r) {
+      busy(btn, false, "Sign in");
+      if (r.error) { note(/confirm/i.test(r.error.message) ? "Confirm your email first – check your inbox for the link." : /invalid/i.test(r.error.message) ? "Wrong email or password." : r.error.message, true); return; }
+      $("x-in-pass").value = ""; touch(); first = true; reload();
+    });
+  });
+  $("x-auth-up").addEventListener("submit", function (e) {
+    e.preventDefault();
+    var btn = $("x-up-btn"), name = $("x-up-name").value.trim(), email = $("x-up-email").value.trim(), p1 = $("x-up-pass").value, p2 = $("x-up-pass2").value;
+    if (!name) { note("Enter your full name.", true); return; }
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) { note("Enter a valid email address.", true); return; }
+    if (p1.length < 8) { note("Use at least 8 characters for the password.", true); return; }
+    if (p1 !== p2) { note("The passwords don't match.", true); return; }
+    busy(btn, true, "Creating…"); note("");
+    SB.auth.signUp({ email: email, password: p1, options: { data: { full_name: name }, emailRedirectTo: HOME } }).then(function (r) {
+      busy(btn, false, "Create account");
+      if (r.error) { note(r.error.message, true); return; }
+      $("x-up-pass").value = $("x-up-pass2").value = "";
+      if (r.data && r.data.session) { touch(); first = true; reload(); return; }
+      $("x-lock-h").textContent = "Check your email";
+      $("x-lock-msg").textContent = "We sent a confirmation link to " + email + ". Open it, then sign in here. An Admin then approves your access.";
+      authView("in"); $("x-in-email").value = email;
+    });
+  });
+  $("x-auth-forgot").addEventListener("submit", function (e) {
+    e.preventDefault();
+    var btn = $("x-fg-btn"), email = $("x-fg-email").value.trim();
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) { note("Enter a valid email address.", true); return; }
+    busy(btn, true, "Sending…");
+    SB.auth.resetPasswordForEmail(email, { redirectTo: HOME }).then(function (r) {
+      busy(btn, false, "Email me a reset link");
+      note(r.error ? r.error.message : "If that email has an account, a reset link is on its way.", !!r.error);
+    });
+  });
+  $("x-auth-new").addEventListener("submit", function (e) {
+    e.preventDefault();
+    var btn = $("x-nw-btn"), p1 = $("x-nw-pass").value, p2 = $("x-nw-pass2").value;
+    if (p1.length < 8) { note("Use at least 8 characters.", true); return; }
+    if (p1 !== p2) { note("The passwords don't match.", true); return; }
+    busy(btn, true, "Saving…");
+    SB.auth.updateUser({ password: p1 }).then(function (r) {
+      busy(btn, false, "Set new password");
+      if (r.error) { note(r.error.message, true); return; }
+      $("x-nw-pass").value = $("x-nw-pass2").value = ""; recovering = false;
+      try { history.replaceState(null, "", location.pathname + location.search); } catch (err) { /* ignore */ }
+      note("Password changed ✓"); touch(); first = true; reload();
+    });
+  });
+  $("x-lock-retry").addEventListener("click", function () { note("Checking…"); reload().then(function () { if (document.body.classList.contains("x-locked")) note("Still waiting for approval."); }); });
+  function signOut(why) {
+    clearTimeout(sv.timer); sv.ready = false; state = null; ME = { role: "viewer", label: "", owner: false };
+    return SB.auth.signOut().catch(function () {}).then(function () {
+      document.body.classList.remove("x-r-admin", "x-r-editor", "x-r-viewer");
+      showGate({ access: "signin" });
+      if (why) note(why);
+    });
+  }
+  $("x-lock-out").addEventListener("click", function () { signOut(); });
+  $("x-signout").addEventListener("click", function () { if (sv.timer) { clearTimeout(sv.timer); pushSave(); } setTimeout(function () { signOut("You have signed out."); }, sv.busy ? 1500 : 0); });
+
+  /* Signs out after 30 minutes without activity (shared across tabs). */
+  var IDLE_MS = 30 * 60 * 1000, IDLE_KEY = "mru-qa-last-active", lastTouch = 0;
+  function touch() { var t = Date.now(); if (t - lastTouch < 15000) return; lastTouch = t; try { localStorage.setItem(IDLE_KEY, String(t)); } catch (e) { /* private mode */ } }
+  function lastActive() { var v = 0; try { v = +localStorage.getItem(IDLE_KEY) || 0; } catch (e) { /* private mode */ } return Math.max(v, lastTouch); }
+  ["pointerdown", "keydown", "scroll", "touchstart", "mousemove"].forEach(function (ev) { document.addEventListener(ev, function () { if (!document.body.classList.contains("x-locked")) touch(); }, { passive: true, capture: true }); });
+  function idleCheck() {
+    if (document.body.classList.contains("x-locked") && !(ME && ME.label)) return;
+    if (Date.now() - lastActive() > IDLE_MS) signOut("You were signed out after 30 minutes without activity.");
+  }
+  setInterval(idleCheck, 30000);
+  document.addEventListener("visibilitychange", function () { if (document.visibilityState === "visible") idleCheck(); });
+
+  function reload() {
+    return APP.load().then(function (r) {
+      if (r && r.outcome === "saved") { applyData(r.data, !document.body.classList.contains("x-locked") && !first); if (r.data && r.data.access === "ok") $("x-signout").hidden = false; }
+      else lock("Access denied", (r && r.refusal) || "You don't have access.");
+    }, function (e) {
+      if (e && e.code === "sign_in") showGate({ access: "signin" });
+      else if (document.body.classList.contains("x-locked")) lock("Can't open the dashboard", errText(e) + " Reload to try again.");
+    });
+  }
+
+  var recovering = /type=recovery/.test(location.hash);
+  if (SB) {
+    SB.auth.onAuthStateChange(function (ev) {
+      if (ev === "PASSWORD_RECOVERY") { recovering = true; lock("Set a new password", "Choose a new password for your account."); authView("new"); }
+    });
+    var urlErr = (/error_description=([^&]+)/.exec(location.hash) || [])[1], fromLink = /access_token=/.test(location.hash);
+    SB.auth.getSession().then(function (r) {
+      var s = r.data && r.data.session;
+      if (/=/.test(location.hash) && !recovering) { try { history.replaceState(null, "", location.pathname + location.search); } catch (e) { /* ignore */ } }
+      if (urlErr && !s) { showGate({ access: "signin" }); note(decodeURIComponent(urlErr).replace(/\+/g, " "), true); return; }
+      if (recovering) { lock("Set a new password", "Choose a new password for your account."); authView("new"); return; }
+      if (!s) { showGate({ access: "signin" }); return; }
+      var la = 0; try { la = +localStorage.getItem(IDLE_KEY) || 0; } catch (e) { /* private mode */ }
+      if (la && !fromLink && Date.now() - la > IDLE_MS) { signOut("You were signed out after 30 minutes without activity."); return; }
+      touch(); reload();
+    });
+  } else lock("Not configured", "The app's connection settings are missing.");
+})();
+    </script>
+  </body>
+</html>
