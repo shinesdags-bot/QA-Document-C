@@ -2,7 +2,7 @@
 <html lang="en">
   <head>
     <meta charset="utf-8" />
-    <meta name="viewport" content="width=1280" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>QA Document Control · Meats 'R' Us</title>
     <link rel="icon" type="image/png" href="mru-favicon.png" />
     <link rel="apple-touch-icon" href="mru-favicon.png" />
@@ -330,7 +330,8 @@
         #x-print thead th { font-weight: var(--weight-bold); }
         #x-print tr { break-inside: avoid; }
         #x-print .x-box { font-size: 14px; }
-        #x-print .x-sign { margin-top: 28px; display: flex; gap: 40px; font: var(--type-caption); }
+      #x-print .x-sign { margin-top: 28px; display: flex; gap: 40px; font: var(--type-caption); }
+      #x-print .x-credit { justify-content: flex-end; margin-top: 20px; color: #555; }
       }
 
       /* access control */
@@ -519,7 +520,7 @@
           <p class="x-insp__days"><span>Next inspection</span><b id="x-days">—</b></p>
           <div class="x-insp__when">
             <strong id="x-next"></strong>
-            <label>Inspection date <input class="x-input" type="date" id="x-insp" value="2027-01-15" /></label>
+            <label>Inspection date <input class="x-input" type="date" id="x-insp" value="" /></label>
           </div>
         </div>
       </header>
@@ -601,6 +602,7 @@
                 <button class="x-primary" type="button" id="x-add"><svg class="x-ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>Add document</button>
                 <button class="btn" type="button" id="x-bulk" disabled>Move selected to Audit Folder (0)</button>
                 <button class="btn" type="button" id="x-csv"><svg class="x-ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12M7 10l5 5 5-5M4 21h16"/></svg>Export CSV</button>
+                <button class="btn" type="button" id="x-register-pdf"><svg class="x-ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9V3h12v6M6 18H4v-7h16v7h-2M7 14h10v7H7z"/></svg>Print / Save PDF</button>
               </div>
             </div>
             <div class="table-wrap x-tracker">
@@ -672,11 +674,11 @@
               <div class="x-panel">
                 <p class="x-panel__h"><svg class="x-ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9V3h12v6M6 18H4v-7h16v7h-2M7 14h10v7H7z"/></svg>Printed inspection checklist</p>
                 <p class="x-pack-p">Every document grouped by category, with tick boxes, codes, owners, due dates, status and attached files, plus a sign-off line.</p>
-                <button class="x-primary" type="button" id="x-print-btn"><svg class="x-ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9V3h12v6M6 18H4v-7h16v7h-2M7 14h10v7H7z"/></svg>Print inspection checklist</button>
+                <button class="x-primary" type="button" id="x-print-btn"><svg class="x-ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9V3h12v6M6 18H4v-7h16v7h-2M7 14h10v7H7z"/></svg>Print / Save as PDF</button>
               </div>
               <div class="x-panel x-backup">
                 <p class="x-panel__h"><svg class="x-ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 4h18v4H3zM5 8v12h14V8M10 12h4"/></svg>Backup &amp; restore</p>
-                <p class="x-note">Changes save automatically about a second after each edit; the header shows Saving…, Saved ✓ or Offline – not saved. Attached files are kept in secure file storage (up to 10 MB each, 200 MB in total), separate from the dashboard record, and open only for approved users. The backup holds every document, status, the activity log, the list of attached files, each document's completed-cycle history, the Audit Day Folder and its session history; the files themselves stay in storage. Older backups still load, and files inside them are moved into storage.</p>
+                <p class="x-note">Changes save automatically about a second after each edit; the header shows Saving…, Saved ✓ or Offline – not saved. Attached files are kept in secure file storage (up to 25 MB each, 1 GB in total), separate from the dashboard record, and open only for approved users. The backup holds every document, status, the activity log, the list of attached files, each document's completed-cycle history, the Audit Day Folder and its session history; the files themselves stay in storage. Older backups still load, and files inside them are moved into storage.</p>
                 <div class="links">
                   <button class="btn" type="button" id="x-save"><svg class="x-ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12M7 10l5 5 5-5M4 21h16"/></svg>Save backup</button>
                   <label class="btn" for="x-load"><svg class="x-ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15V3M7 8l5-5 5 5M4 21h16"/></svg>Load backup</label>
@@ -744,10 +746,16 @@
             </div>
             <div class="x-panel">
               <div class="x-rtchips" id="x-rt-chips" role="group" aria-label="Filter by retention status"></div>
+              <div class="x-bar-row">
+                <p class="x-count" id="x-rt-count"></p>
+                <div class="links">
+                  <button class="btn" type="button" id="x-retention-csv"><svg class="x-ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12M7 10l5 5 5-5M4 21h16"/></svg>Export CSV</button>
+                  <button class="btn" type="button" id="x-retention-pdf"><svg class="x-ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9V3h12v6M6 18H4v-7h16v7h-2M7 14h10v7H7z"/></svg>Print / Save PDF</button>
+                </div>
+              </div>
               <div class="x-tools" role="search">
                 <input class="x-input x-search" id="x-rtq" type="search" aria-label="Search the retention schedule" placeholder="Search codes, records, batch / lot codes…" />
               </div>
-              <div class="x-bar-row"><p class="x-count" id="x-rt-count"></p></div>
               <div class="table-wrap x-rtable">
                 <table>
                   <thead><tr><th scope="col">Code</th><th scope="col">Record</th><th scope="col">Batch / lot</th><th scope="col">Expiry / best-before</th><th scope="col">Date of sale</th><th scope="col">Retain until</th><th scope="col">Status</th></tr></thead>
@@ -858,6 +866,7 @@
       <footer class="foot">
         <p>Meats 'R' Us QA Document Control · Confidential · Authorised personnel only.</p>
         <nav aria-label="Back to sections" data-auto></nav>
+        <div class="x-credit"><img src="xplicitdags-logo.jpeg" alt="XplicitDags logo" width="34" height="34" /><span>Created By XplicitDags</span></div>
       </footer>
     </div>
     <dialog class="x-modal" id="x-modal" aria-labelledby="x-m-title">
@@ -933,7 +942,7 @@
           <ul class="x-mfiles" id="x-m-files"></ul>
           <div class="x-xfer" id="x-m-xfer" aria-live="polite"></div>
           <input class="x-input" id="x-m-upload" type="file" multiple accept=".pdf,.docx,.xlsx,.png,.jpg,.jpeg,.gif,.webp,.bmp,.heic,.heif,.tif,.tiff" />
-          <p class="fineprint" id="x-m-limits">Up to 10 MB per file, 200 MB of storage in total. PDF, Word (.docx), Excel (.xlsx) and images (JPG, PNG, GIF, WebP, BMP, HEIC, TIFF). New files upload to secure storage when you press Save; only an Admin can delete a stored file.</p>
+          <p class="fineprint" id="x-m-limits">Up to 25 MB per file, 1 GB of storage in total. PDF, Word (.docx), Excel (.xlsx) and images (JPG, PNG, GIF, WebP, BMP, HEIC, TIFF). New files upload to secure storage when you press Save; only an Admin can delete a stored file.</p>
         </div>
         <div class="x-field" id="x-m-hist-wrap" hidden>
           <span>History · completed cycles</span>
@@ -1008,6 +1017,7 @@
       </div>
       <div id="x-print-body"></div>
       <div class="x-sign"><span>Checked by: ______________________</span><span>Signature: ______________</span><span>Date: ____________</span></div>
+      <div class="x-credit"><img src="xplicitdags-logo.jpeg" alt="XplicitDags logo" width="34" height="34" /><span>Created By XplicitDags</span></div>
     </div>
     <script src="native-bridge.js"></script>
     <script src="hark.js"></script>
@@ -1185,7 +1195,9 @@
 
   /* Who is signed in. Set from the backend; the backend re-checks the role on every request. */
   var ME = { role: "viewer", label: "", owner: false };
-  function canEdit() { return ME.role === "editor" || ME.role === "admin"; }
+  var OFFLINE_CACHE = "mru-qa-dashboard-cache-v1";
+  var offlineMode = false;
+  function canEdit() { return !offlineMode && (ME.role === "editor" || ME.role === "admin"); }
   function isAdmin() { return ME.role === "admin"; }
   function normAudit(a) {
     a = a || {};
@@ -1205,6 +1217,13 @@
   /* Automatic saving to the page's backend: one record holding the dashboard and references to stored files (never the files themselves). */
   var sv = { ready: false, timer: null, busy: false, again: false, last: null };
   function setSave(text, s, why) { var el = $("x-savest"); el.textContent = text; el.setAttribute("data-s", s || ""); el.title = why || ""; }
+  function cacheData(data) { try { localStorage.setItem(OFFLINE_CACHE, JSON.stringify({ saved: Date.now(), data: data })); } catch (e) { /* storage unavailable */ } }
+  function cachedData() {
+    try {
+      var raw = localStorage.getItem(OFFLINE_CACHE), parsed = raw ? JSON.parse(raw) : null;
+      return parsed && parsed.data && parsed.data.access === "ok" ? parsed.data : null;
+    } catch (e) { return null; }
+  }
   function refList(arr) { return (arr || []).filter(function (f) { return f && f.id && !f.data; }).map(function (f) { return { id: f.id, name: f.name, size: f.size, type: f.type }; }); }
   function snapshot() {
     var docs = state.docs.map(function (d) {
@@ -1244,7 +1263,7 @@
      anything unknown goes to a Legacy category. Missing codes and priorities are filled in. */
   function normalize(d) {
     var version = +d.version || 1;
-    var out = { docs: [], cats: BUILTIN.map(copyCat), log: Array.isArray(d.log) ? d.log.filter(function (l) { return l && l.msg; }) : [], inspection: isDate(d.inspection) ? d.inspection : "2027-01-15", seq: +d.seq || 0 };
+    var out = { docs: [], cats: BUILTIN.map(copyCat), log: Array.isArray(d.log) ? d.log.filter(function (l) { return l && l.msg; }) : [], inspection: isDate(d.inspection) ? d.inspection : "", seq: +d.seq || 0 };
     function has(name) { return out.cats.some(function (c) { return c.name === name; }); }
     if (version >= 2 && Array.isArray(d.cats)) {
       d.cats.forEach(function (c) {
@@ -1549,10 +1568,10 @@
     });
 
     // header: inspection
-    var left = days(TODAY, state.inspection);
+    var left = state.inspection ? days(TODAY, state.inspection) : null;
     $("x-insp").value = state.inspection;
-    $("x-days").textContent = left > 1 ? left + " days" : left === 1 ? "Tomorrow" : left === 0 ? "Today" : Math.abs(left) + " days ago";
-    $("x-next").textContent = fmtLong(state.inspection) + " · " + overall + "% ready" + (left < 0 ? " · set the next date" : "");
+    $("x-days").textContent = left === null ? "0 days" : left > 1 ? left + " days" : left === 1 ? "Tomorrow" : left === 0 ? "Today" : Math.abs(left) + " days ago";
+    $("x-next").textContent = left === null ? "No inspection date set · " + overall + "% ready" : fmtLong(state.inspection) + " · " + overall + "% ready" + (left < 0 ? " · set the next date" : "");
 
     // KPIs
     var crit = docs.filter(function (d) { return d.prio === "Critical"; });
@@ -1586,6 +1605,8 @@
       return "<div><dt><span>" + p + " · " + plural(list.length, "doc") + "</span><b>" + a + "%</b></dt><dd>" + bar(a, "--c:" + pc[p]) + "</dd></div>";
     }).join("");
     $("x-lead").xFill = !N ? "<strong>No documents yet.</strong> Readiness, KPIs and charts fill in as soon as the first document is added."
+      : left === null
+      ? "<strong>No inspection date set.</strong> Add the inspection date in the header when it is confirmed."
       : left >= 0
       ? "<strong>" + (left === 0 ? "Inspection is today." : plural(left, "day") + " to the inspection.") + "</strong> " + plural(critOpen, "critical document") + " and " + plural(counts.late, "overdue item") + " still open."
       : "<strong>The inspection date has passed.</strong> Set the next date in the header.";
@@ -1967,8 +1988,8 @@
     render();
   });
   $("x-insp").addEventListener("change", function () {
-    if (!isDate(this.value)) return;
-    if (this.value !== state.inspection) { state.inspection = this.value; log("Next inspection date set to " + fmt(this.value)); render(); }
+    if (this.value && !isDate(this.value)) return;
+    if (this.value !== state.inspection) { state.inspection = this.value; log(this.value ? "Next inspection date set to " + fmt(this.value) : "Next inspection date cleared"); render(); }
   });
 
   /* ---------- modal ---------- */
@@ -2530,6 +2551,35 @@
     log("Register exported to CSV (" + plural(rows.length, "document") + ")");
     render();
   });
+  function printRegister() {
+    var rows = filtered();
+    $("x-print-meta").textContent = "Document register · " + plural(rows.length, "document") + " · Printed " + fmt(TODAY);
+    $("x-print-body").xFill = '<h2 style="--c:#12307A">Document register</h2><table><thead><tr><th>Code</th><th>Document / Form</th><th>Category</th><th>Priority</th><th>Owner</th><th>Due</th><th>Status</th><th>Completion</th><th>Attached files</th></tr></thead><tbody>' + rows.map(function (d) {
+      return '<tr><td>' + esc(d.code) + '</td><th>' + esc(d.name) + '</th><td>' + esc(d.cat) + '</td><td>' + esc(d.prio) + '</td><td>' + esc(d.owner || "—") + '</td><td>' + esc(fmt(d.due)) + (isLate(d) ? ' (overdue)' : '') + '</td><td>' + esc(d.status) + '</td><td>' + d.pct + '%</td><td>' + (d.files.length ? d.files.map(function (f) { return esc(f.name); }).join('<br>') : 'None attached') + '</td></tr>';
+    }).join("") + "</tbody></table>";
+    window.print();
+  }
+  $("x-register-pdf").addEventListener("click", printRegister);
+  function retentionExportRows() {
+    var q = (rtView.q || "").toLowerCase();
+    return state.docs.filter(function (d) { return (!rtView.st || rtStatus(d) === rtView.st) && (!q || hay(d).indexOf(q) >= 0); })
+      .sort(function (a, b) { var x = retainOf(a) || "9999", y = retainOf(b) || "9999"; return x < y ? -1 : x > y ? 1 : a.code.localeCompare(b.code, undefined, { numeric: true }); });
+  }
+  function exportRetentionCsv() {
+    var rows = retentionExportRows().map(function (d) { return [d.code, d.name, d.cat, d.batch || "", d.expiry || "", d.sale || "", retainOf(d) || "", RTNAME[rtStatus(d)]]; });
+    var csv = "\ufeff" + [["Code", "Record", "Category", "Batch / lot", "Expiry / best-before", "Date of sale", "Retain until", "Status"]].concat(rows).map(function (r) { return r.map(csvCell).join(","); }).join("\r\n");
+    download("meats-r-us-qa-retention-" + TODAY + ".csv", new Blob([csv], { type: "text/csv;charset=utf-8" }));
+  }
+  function printRetention() {
+    var rows = retentionExportRows();
+    $("x-print-meta").textContent = "Retention schedule · " + plural(rows.length, "record") + " · Printed " + fmt(TODAY);
+    $("x-print-body").xFill = '<h2 style="--c:#12307A">Retention schedule</h2><table><thead><tr><th>Code</th><th>Record</th><th>Category</th><th>Batch / lot</th><th>Expiry / best-before</th><th>Date of sale</th><th>Retain until</th><th>Status</th></tr></thead><tbody>' + rows.map(function (d) {
+      return "<tr><td>" + esc(d.code) + "</td><th>" + esc(d.name) + "</th><td>" + esc(d.cat) + "</td><td>" + esc(d.batch || "—") + "</td><td>" + esc(fmt(d.expiry)) + "</td><td>" + esc(fmt(d.sale)) + "</td><td>" + esc(fmt(retainOf(d))) + "</td><td>" + esc(RTNAME[rtStatus(d)]) + "</td></tr>";
+    }).join("") + "</tbody></table>";
+    window.print();
+  }
+  $("x-retention-csv").addEventListener("click", exportRetentionCsv);
+  $("x-retention-pdf").addEventListener("click", printRetention);
   $("x-print-btn").addEventListener("click", function () {
     var overall = avg(state.docs);
     $("x-print-meta").textContent = "Next inspection: " + fmtLong(state.inspection) + " · Overall readiness " + overall + "% · " + plural(state.docs.length, "document") + " · Printed " + fmt(TODAY);
@@ -2609,6 +2659,9 @@
   }
   /* File views, downloads, uploads and deletes are logged by the server inside each file action. */
   $("x-csv").addEventListener("click", function () { logAccess("export", "Register CSV", ""); });
+  $("x-register-pdf").addEventListener("click", function () { logAccess("export", "Register PDF", ""); });
+  $("x-retention-csv").addEventListener("click", function () { logAccess("export", "Retention CSV", ""); });
+  $("x-retention-pdf").addEventListener("click", function () { logAccess("export", "Retention PDF", ""); });
   $("x-save").addEventListener("click", function () { logAccess("export", "Full backup file", ""); });
   $("x-print-btn").addEventListener("click", function () { logAccess("export", "Printed inspection checklist", ""); });
   $("x-a-present").addEventListener("click", function () { if (state.audit.items.length) logAccess("view", "Audit Folder presented (" + plural(state.audit.items.length, "document") + ")", state.audit.name || ""); });
@@ -2622,6 +2675,7 @@
     $("x-insp").disabled = !canEdit();
     [].forEach.call(document.querySelectorAll("#x-form .x-input, #x-form .x-range"), function (n) { n.disabled = !canEdit(); });
     $("x-m-cancel").textContent = canEdit() ? "Cancel" : "Close";
+    if (offlineMode) setSave("Offline · cached read-only", "off", "Supabase is unavailable. Changes are disabled until the connection returns.");
   }
 
   /* ---------- Users & Access (Admin) ---------- */
@@ -2704,9 +2758,11 @@
 
   /* ---------- open ---------- */
   var first = true;
-  function applyData(data, adminOnly) {
+  function applyData(data, adminOnly, fromOffline) {
     if (!data || data.access !== "ok") { showGate(data || {}); return; }
+    if (!fromOffline) offlineMode = false;
     ME = { role: data.me.role, label: data.me.label, owner: !!data.me.owner, email: data.me.email };
+    if (!adminOnly && !fromOffline) cacheData(data);
     if (isAdmin()) { adm.owner = data.owner || null; adm.users = data.users || []; adm.requests = data.requests || []; adm.log = data.accessLog || []; renderUsers(); }
     if (Array.isArray(data.files)) { FM = {}; data.files.forEach(function (f) { if (f && f.id) FM[f.id] = f; }); }
     if (data.storage) {
@@ -2725,7 +2781,8 @@
     applyRole();
     sv.ready = canEdit();
     render();
-    if (!canEdit()) setSave("Read-only · Viewer access", "ok");
+    if (offlineMode) setSave("Offline · cached read-only", "off", "Supabase is unavailable. Changes are disabled until the connection returns.");
+    else if (!canEdit()) setSave("Read-only · Viewer access", "ok");
     else if (!sv.timer && !sv.busy) setSave("Saved ✓", "ok");
     if (first) { first = false; APP.run("check_in", { id: rid("o") }).catch(function () {}); }
     /* First Admin load after the switch to file storage: the server moves embedded files out of the record. */
@@ -2823,6 +2880,7 @@
   $("x-lock-retry").addEventListener("click", function () { note("Checking…"); reload().then(function () { if (document.body.classList.contains("x-locked")) note("Still waiting for approval."); }); });
   function signOut(why) {
     clearTimeout(sv.timer); sv.ready = false; state = null; ME = { role: "viewer", label: "", owner: false };
+    try { localStorage.removeItem(OFFLINE_CACHE); } catch (e) { /* storage unavailable */ }
     return SB.auth.signOut().catch(function () {}).then(function () {
       document.body.classList.remove("x-r-admin", "x-r-editor", "x-r-viewer");
       showGate({ access: "signin" });
@@ -2850,7 +2908,13 @@
       else lock("Access denied", (r && r.refusal) || "You don't have access.");
     }, function (e) {
       if (e && e.code === "sign_in") showGate({ access: "signin" });
-      else if (document.body.classList.contains("x-locked")) lock("Can't open the dashboard", errText(e) + " Reload to try again.");
+      else {
+        var cached = cachedData();
+        if (cached) {
+          offlineMode = true;
+          applyData(cached, false, true);
+        } else if (document.body.classList.contains("x-locked")) lock("Can't open the dashboard", errText(e) + " Reload to try again.");
+      }
     });
   }
 

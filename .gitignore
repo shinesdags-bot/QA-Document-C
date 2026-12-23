@@ -1,4 +1,8 @@
+dist/
 node_modules/
-native/node_modules/
-native/android/
-native/ios/
+*.log
+.DS_Store
+*.p12
+*.pfx
+*.keystore
+*.jks

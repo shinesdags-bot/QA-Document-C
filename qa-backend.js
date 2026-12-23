@@ -47,11 +47,17 @@
      they come from doc_private(), which only returns notes the caller may see. */
   var DOC_COLS = "id,code,name,cat,freq,owner,due,status,pct,prio,updated,sort,updated_at,updated_by,batch_code,expiry_date,sale_date,retain_until";
   async function fetchAll(table, order, asc, limit, cols) {
-    var q = sb.from(table).select(cols || "*");
-    if (order) q = q.order(order, { ascending: asc !== false });
-    if (limit) q = q.limit(limit);
-    else q = q.range(0, 9999);
-    return chk(await q);
+    var pageSize = 1000, rows = [], start = 0;
+    while (true) {
+      var q = sb.from(table).select(cols || "*");
+      if (order) q = q.order(order, { ascending: asc !== false });
+      if (limit) q = q.limit(Math.min(limit - rows.length, pageSize));
+      else q = q.range(start, start + pageSize - 1);
+      var page = chk(await q) || [];
+      rows = rows.concat(page);
+      if (limit || page.length < pageSize) return rows;
+      start += pageSize;
+    }
   }
 
   /* ---------- load: one round of reads, assembled into the dashboard record ---------- */
@@ -78,7 +84,7 @@
         .map(function (f) { return { id: f.id, name: f.name, size: Number(f.size) || 0, type: f.type }; });
     }
     var state = {
-      version: 2, inspection: set.inspection || "2027-01-15", seq: Number(set.seq) || docs.length,
+      version: 2, inspection: set.inspection || "", seq: Number(set.seq) || docs.length,
       cats: cats.map(function (c) { return { code: c.code, name: c.name, short: c.short, color: c.color, icon: c.icon }; }),
       docs: docs.map(function (d) {
         return { id: d.id, code: d.code, name: d.name, cat: d.cat, freq: d.freq, owner: d.owner, due: d.due, status: d.status, pct: d.pct,
