@@ -94,6 +94,44 @@
 }
 :root[data-theme="light"] { color-scheme: light; }
 :root[data-theme="dark"] { color-scheme: dark; }
+:root[data-theme="gold"] {
+  color-scheme: dark;
+  --text-primary: #F7E8C1;
+  --text-secondary: #CBB98A;
+  --text-tertiary: #8D7B52;
+  --fill-primary: #F5E7C0;
+  --fill-primary-on: #15110B;
+  --fill-secondary: #F5E7C080;
+  --fill-tertiary: #2B2417;
+  --fill-segment: #3B2F1A;
+  --stroke-primary: #F5E7C02E;
+  --stroke-secondary: #F5E7C017;
+  --stroke-primary-on: #15110B;
+  --stroke-composer: #F5E7C052;
+  --hover-wash: #F5E7C012;
+  --hover-wash-primary-on: #F5E7C01A;
+  --mat-regular: rgb(21 17 11 / .56);
+  --mat-thin: rgb(21 17 11 / .22);
+  --mat-agent: rgb(21 17 11 / .66);
+  --x-brand: #4A3514;
+  --x-brand-2: #2A1D0B;
+  --x-blue: #B8860B;
+  --x-edge: #F2C14E;
+  --x-ink: #171008;
+  --x-accent: #F2C14E;
+  --x-head: #FFE8A3;
+  --x-line: #5A4520;
+  --x-surface: #211A10;
+  --x-bg: #120E08;
+  --x-shadow: 0 1px 2px #0008, 0 10px 30px #0005;
+  --x-s-done: #8BC34A;
+  --x-s-ip: #F5A623;
+  --x-s-ns: #A69A85;
+  --x-s-nr: #6FA8FF;
+  --x-s-od: #FF6B61;
+  --x-k-total: #F2C14E;
+  --x-k-crit: #FFE8A3;
+}
 
 * { box-sizing: border-box; }
 /* The page keeps its own bounce but never hands a fling on: a page is framed in Hark's /site
@@ -219,7 +257,7 @@ small { font-size: max(var(--size-caption), 0.85em); }
 }
 .foot nav a:hover { box-shadow: inset 0 0 0 100px var(--hover-wash); }
 .x-credit { display: inline-flex; align-items: center; gap: 8px; margin-left: auto; color: var(--text-secondary); font-size: var(--size-small); }
-.x-credit img { width: 34px; height: 34px; object-fit: cover; border-radius: 6px; box-shadow: 0 2px 8px #0003; }
+.x-credit img { width: 86px; height: 48px; object-fit: contain; border-radius: 6px; box-shadow: 0 2px 8px #0003; }
 .x-credit span { white-space: nowrap; }
 @media (max-width: 599px) { .x-credit { margin-left: 0; width: 100%; justify-content: flex-end; } }
 .badge {

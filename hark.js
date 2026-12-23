@@ -87,11 +87,13 @@
   function behaviors() {
     var reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     var btn = doc.getElementById("theme-btn"), mq = window.matchMedia("(prefers-color-scheme: dark)");
-    try { var saved = localStorage.getItem("hark-theme"); if (saved === "light" || saved === "dark") root.setAttribute("data-theme", saved); } catch (e) { /* storage blocked: follow the system theme */ }
-    function current() { var t = root.getAttribute("data-theme"); return t === "light" || t === "dark" ? t : (mq.matches ? "dark" : "light"); }
-    function label() { if (btn) btn.setAttribute("aria-label", current() === "dark" ? "Switch to light theme" : "Switch to dark theme"); }
+    try { var saved = localStorage.getItem("hark-theme"); if (saved === "light" || saved === "dark" || saved === "gold") root.setAttribute("data-theme", saved); } catch (e) { /* storage blocked: follow the system theme */ }
+    function current() { var t = root.getAttribute("data-theme"); return t === "light" || t === "dark" || t === "gold" ? t : (mq.matches ? "dark" : "light"); }
+    function nextTheme(t) { return t === "light" ? "dark" : t === "dark" ? "gold" : "light"; }
+    function themeName(t) { return t === "gold" ? "Gold Night" : t === "dark" ? "Dark" : "Light"; }
+    function label() { if (btn) { var next = nextTheme(current()); btn.setAttribute("aria-label", "Switch to " + themeName(next) + " theme"); btn.title = "Switch to " + themeName(next) + " theme"; } }
     if (btn) btn.addEventListener("click", function () {
-      var next = current() === "dark" ? "light" : "dark";
+      var next = nextTheme(current());
       root.setAttribute("data-theme", next);
       try { localStorage.setItem("hark-theme", next); } catch (e) { /* storage blocked: the choice lasts this visit */ }
       label();
