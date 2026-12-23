@@ -312,6 +312,11 @@
       .x-pfiles { display: grid; gap: 14px; }
       .x-pfiles img { display: block; max-width: 100%; max-height: 70vh; border-radius: var(--r-m); border: 1px solid var(--stroke-secondary); }
       .x-pfiles iframe { width: 100%; height: 75vh; border: 1px solid var(--stroke-secondary); border-radius: var(--r-m); background: #fff; }
+      .x-access-scroll { max-height: min(58vh, 560px); overflow: auto; border: 1px solid var(--stroke-secondary); border-radius: var(--r-m); }
+      .x-access-scroll table { margin: 0; }
+      .x-access-scroll thead th { position: sticky; top: 0; z-index: 1; background: var(--x-surface); }
+      .x-page-nav { display: flex; align-items: center; justify-content: center; gap: 12px; flex-wrap: wrap; margin-top: 14px; font: var(--type-small); color: var(--text-secondary); }
+      .x-page-nav .btn:disabled { opacity: .45; cursor: not-allowed; }
 
       /* print */
       #x-print { display: none; }
@@ -854,11 +859,16 @@
           </div>
           <div class="x-panel">
             <p class="fineprint">File views, downloads, uploads and deletions are written by the server on every file action.</p>
-            <div class="table-wrap">
+            <div class="table-wrap x-access-scroll" tabindex="0" aria-label="Scrollable access log">
               <table>
                 <thead><tr><th scope="col">When</th><th scope="col">User</th><th scope="col">Event</th><th scope="col">Detail</th></tr></thead>
                 <tbody id="x-al"></tbody>
               </table>
+            </div>
+            <div class="x-page-nav" aria-label="Access log pages">
+              <button class="btn" id="x-al-prev" type="button">Previous page</button>
+              <span id="x-al-page" aria-live="polite">Page 1 of 1</span>
+              <button class="btn" id="x-al-next" type="button">Next page</button>
             </div>
           </div>
         </section>
@@ -2679,7 +2689,7 @@
   }
 
   /* ---------- Users & Access (Admin) ---------- */
-  var adm = { users: [], requests: [], log: [] };
+  var adm = { users: [], requests: [], log: [], accessPage: 0 }, ACCESS_PAGE_SIZE = 25;
   function umsg(text, err) { var m = $("x-u-msg"); m.textContent = text || ""; m.setAttribute("data-s", err ? "err" : ""); }
   function roleSelect(val, label) {
     var s = el("select", null, "x-input"); s.setAttribute("aria-label", label);
@@ -2741,14 +2751,22 @@
     var al = $("x-al"); al.innerHTML = "";
     var KIND = { open: "Signed in", view: "Viewed", download: "Downloaded", upload: "Uploaded", delete: "Deleted", "delete-blocked": "Delete blocked", export: "Exported", access: "Access change",
       backup: "Backup", validation: "Validation", unarchive: "Un-archived" };
-    adm.log.forEach(function (l) {
+    var pages = Math.max(1, Math.ceil(adm.log.length / ACCESS_PAGE_SIZE));
+    adm.accessPage = Math.min(Math.max(0, adm.accessPage), pages - 1);
+    var start = adm.accessPage * ACCESS_PAGE_SIZE;
+    adm.log.slice(start, start + ACCESS_PAGE_SIZE).forEach(function (l) {
       var tr = el("tr"), h = el("th", stamp(l.t)); h.scope = "row"; tr.appendChild(h);
       var u = cell(tr, l.who, "User"); if (l.role) u.appendChild(el("small", " · " + (ROLE_NAME[l.role] || l.role), "muted"));
       cell(tr, KIND[l.kind] || l.kind, "Event"); cell(tr, l.detail || "", "Detail");
       al.appendChild(tr);
     });
     if (!adm.log.length) { var tr0 = el("tr"); var td0 = cell(tr0, "No access recorded yet."); td0.colSpan = 4; al.appendChild(tr0); }
+    $("x-al-page").textContent = "Page " + (adm.accessPage + 1) + " of " + pages + " · " + (adm.log.length ? ACCESS_PAGE_SIZE : 0) + " per page";
+    $("x-al-prev").disabled = adm.accessPage === 0;
+    $("x-al-next").disabled = adm.accessPage >= pages - 1;
   }
+  $("x-al-prev").addEventListener("click", function () { if (adm.accessPage > 0) { adm.accessPage--; renderUsers(); $("x-al-prev").focus(); } });
+  $("x-al-next").addEventListener("click", function () { var pages = Math.max(1, Math.ceil(adm.log.length / ACCESS_PAGE_SIZE)); if (adm.accessPage < pages - 1) { adm.accessPage++; renderUsers(); $("x-al-next").focus(); } });
   $("x-u-add").addEventListener("click", function () {
     var email = $("x-u-email").value.trim(), btn = this;
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) { umsg("Enter the person's email address.", true); return; }
