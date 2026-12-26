@@ -13,6 +13,8 @@
     { id: "overview", label: "Overview", ic: "i-home", min: 1 },
     { id: "stock", label: "Stock", ic: "i-box", min: 1 },
     { id: "record", label: "Record Movement", ic: "i-swap", min: 2 },
+    { id: "qa", label: "Awaiting QA", ic: "i-shield", min: 1 },
+    { id: "incoming", label: "From Production", ic: "i-truck", min: 1 },
     { id: "batches", label: "Batches & Expiry", ic: "i-tag", min: 1 },
     { id: "daily", label: "Daily Stock", ic: "i-cal", min: 1 },
     { id: "stocktake", label: "Stock-take", ic: "i-clip", min: 1 },
@@ -149,7 +151,9 @@
   function renderTabs(cur) {
     var ac = alertCount();
     $("#tabs").innerHTML = SCREENS.filter(screenOk).map(function (s) {
-      var badge = s.id === "alerts" && ac ? '<span class="badge">' + ac + "</span>" : s.id === "users" && pendingCount() ? '<span class="badge">' + pendingCount() + "</span>" : "";
+      var aq = (D.alerts.awaiting_qa || []).length, inc = (D.alerts.incoming || []).length;
+      var badge = s.id === "alerts" && ac ? '<span class="badge">' + ac + "</span>" : s.id === "users" && pendingCount() ? '<span class="badge">' + pendingCount() + "</span>"
+        : s.id === "qa" && aq ? '<span class="badge" style="background:#7B2CBF">' + aq + "</span>" : s.id === "incoming" && inc ? '<span class="badge" style="background:#E07800">' + inc + "</span>" : "";
       return '<a href="#' + s.id + '" class="' + (s.id === cur ? "on" : "") + '">' + ic(s.ic) + esc(s.label) + badge + "</a>";
     }).join("");
   }
@@ -178,6 +182,8 @@
   /* ---------------- Overview ---------------- */
   function banners(compact) {
     var a = D.alerts || {}, h = "";
+    if ((a.awaiting_qa || []).length) h += '<div class="banner banner--violet">' + ic("i-shield") + '<span><b>' + a.awaiting_qa.length + " receipt" + (a.awaiting_qa.length > 1 ? "s" : "") + " awaiting QA</b> (" + esc(a.awaiting_qa.map(function (x) { return fmtQ(x.qty, x.unit) + " " + x.product; }).slice(0, 3).join(", ")) + (a.awaiting_qa.length > 3 ? "…" : "") + ") — on hold, not in stock until QA passes them.</span><a href=\"#qa\">Awaiting QA</a></div>";
+    if ((a.incoming || []).length) h += '<div class="banner banner--warn">' + ic("i-truck") + '<span><b>' + a.incoming.length + " transfer" + (a.incoming.length > 1 ? "s" : "") + " from Production</b> waiting for you to confirm receipt — not in stock until received.</span><a href=\"#incoming\">Receive</a></div>";
     if ((a.expired || []).length) h += '<div class="banner banner--bad">' + ic("i-ban") + '<span><b>' + a.expired.length + " expired batch" + (a.expired.length > 1 ? "es" : "") + "</b> still on hand — issue as waste or quarantine.</span><a href=\"#alerts\">Review</a></div>";
     if ((a.expiring || []).length) h += '<div class="banner banner--warn">' + ic("i-clock") + '<span><b>' + a.expiring.length + " batch" + (a.expiring.length > 1 ? "es" : "") + "</b> expire within " + a.expiry_days + " day" + (a.expiry_days > 1 ? "s" : "") + " — sell or use first (FIFO).</span><a href=\"#batches\">See batches</a></div>";
     if ((a.low || []).length) h += '<div class="banner banner--violet">' + ic("i-warn") + '<span><b>' + a.low.length + " product" + (a.low.length > 1 ? "s" : "") + "</b> at or below reorder level.</span><a href=\"#alerts\">Reorder list</a></div>";
@@ -286,7 +292,7 @@
       $("#stCount").textContent = rows.length + " product" + (rows.length === 1 ? "" : "s");
       $("#stT tbody").innerHTML = rows.length ? rows.map(function (p) {
         var d = M.daily[p.id] || {}, oh = M.onHand[p.id] || 0;
-        return '<tr class="click" data-p="' + p.id + '"><td><b>' + esc(p.name) + "</b></td><td>" + catChip(catOf(p)) + '</td><td class="r num"><b>' + esc(fmtQ(oh, p.unit)) + "</b></td>" +
+        return '<tr class="click" data-p="' + p.id + '"><td><b>' + esc(p.name) + "</b>" + (p.production_only ? ' <span class="chip chip--violet" title="Intermediate made and used by Manufacturing; cannot be sold">production only</span>' : "") + "</td><td>" + catChip(catOf(p)) + '</td><td class="r num"><b>' + esc(fmtQ(oh, p.unit)) + "</b></td>" +
           '<td class="r num pos">' + (n(d.stock_in) ? esc(fmtQ(d.stock_in, p.unit)) : '<span class="muted">—</span>') + '</td><td class="r num">' + (n(d.stock_out) ? esc(fmtQ(d.stock_out, p.unit)) : '<span class="muted">—</span>') + "</td>" +
           "<td>" + esc(p.unit === "crate" ? "Crate" : "kg") + '</td><td class="r num">' + (n(p.reorder_level) ? esc(fmtQ(p.reorder_level, p.unit)) : '<span class="muted">off</span>') + "</td><td>" + stChip(status(p)) + "</td></tr>";
       }).join("") : '<tr><td colspan="8" class="empty">No products match.</td></tr>';
@@ -370,7 +376,7 @@
     } catch (e) { var bx = $("#pdMov"); if (bx) bx.textContent = friendly(e); }
   }
   function movKind(m) {
-    var map = { in: ["Stock In", "ok"], out: ["Out · " + (m.subtype === "production" ? "production use" : m.subtype), m.subtype === "waste" || m.subtype === "damage" ? "bad" : "low"], transfer: ["Transfer", "info"],
+    var map = { in: [m.subtype === "production" ? "In · from production" : "Stock In · QA passed", "ok"], out: ["Out · " + (m.subtype === "production" ? "production use" : m.subtype), m.subtype === "waste" || m.subtype === "damage" ? "bad" : "low"], transfer: ["Transfer", "info"],
       adjust: [m.subtype === "stocktake" ? "Stock-take adj." : "Adjustment", "violet"], opening: ["Opening (Odoo)", "closed"] };
     var k = map[m.kind] || [m.kind, "info"]; return '<span class="chip chip--' + k[1] + '">' + esc(k[0]) + "</span>";
   }
@@ -417,7 +423,8 @@
     var h = "";
     var prodSel = '<label class="f span2">Product<select class="in" id="rP">' + productOptions(pid, t === "in") + "</select></label>";
     if (t === "in") {
-      h = '<div class="panel__h">' + ic("i-in") + "Stock In · receipt</div><div class=\"form\">" + prodSel +
+      h = '<div class="panel__h">' + ic("i-in") + "Stock In · supplier receipt → QA check</div>" +
+        '<div class="msg msg--info" style="margin-bottom:12px">' + ic("i-shield").replace('class="ic"', 'class="ic" style="width:15px;height:15px;vertical-align:-3px"') + " Every incoming receipt must pass <b>QA</b> before it enters stock. Submitting creates an <b>Awaiting QA</b> receipt; QA passes (all or part) or rejects it in the QA app, and only the passed quantity is added to stock. Production transfers are received under <a href=\"#incoming\">From Production</a>.</div><div class=\"form\">" + prodSel +
         '<label class="f">Cold room / location<select class="in" id="rL">' + locOptions(ui.recLoc || (D.locations[0] || {}).id, pid, true, true) + "</select></label>" +
         qtyField("rQ", unit) +
         '<label class="f">Batch / lot no.<input class="in" id="rLot" maxlength="80" placeholder="auto if blank" /></label>' +
@@ -425,7 +432,7 @@
         '<label class="f">Production / slaughter date<input class="in" id="rPd" type="date" max="' + D.today + '" /></label>' +
         '<label class="f">Expiry date<input class="in" id="rEx" type="date" min="' + D.today + '" /></label>' +
         '<label class="f">Note<input class="in" id="rN" maxlength="300" placeholder="optional" /></label></div>' +
-        '<div class="formfoot"><button class="btn btn--primary" id="rGo">' + ic("i-in") + 'Record Stock In</button><span class="hint">Adds to today’s “In” and the batch’s balance.</span></div>';
+        '<div class="formfoot"><button class="btn btn--primary" id="rGo">' + ic("i-shield") + 'Submit for QA</button><span class="hint">Held as “Awaiting QA”. Added to stock (and today’s “In”) only when QA passes it.</span></div>';
     } else if (t === "out") {
       h = '<div class="panel__h">' + ic("i-out") + "Stock Out · issue, sale, production use, waste or damage</div><div class=\"form\">" + prodSel +
         '<label class="f">From location<select class="in" id="rL">' + locOptions(ui.recLoc || firstLocWith(pid), pid, false, true) + "</select></label>" +
@@ -484,6 +491,7 @@
         } catch (er) { toast(friendly(er), "err"); return; }
         if (res && res.ok === false) { toast(res.message, "err"); await reload(true); return; }
         var p2 = M.prod[pid2];
+        if (t === "in" && res && res.gated) { toast("Submitted for QA as " + res.code + ": " + fmtQ(qty, p2.unit) + " " + p2.name + " — on hold, not in stock until QA passes it.", "ok"); ui.recLoc = lid; await reload(); return; }
         toast({ in: "Stock In recorded", out: "Stock Out recorded", transfer: "Transfer recorded", adjust: "Adjustment posted" }[t] + ": " + fmtQ(qty, p2.unit) + " " + p2.name + (res && res.lot ? " · lot " + res.lot : ""), "ok");
         ui.recLoc = lid; await reload();
       });
@@ -733,6 +741,92 @@
     $$("[data-verify]", root).forEach(function (b) { b.addEventListener("click", function () { busy(b, async function () { try { await INV.verifyOpening(+b.dataset.verify); toast("Marked verified.", "ok"); await reload(); } catch (e) { toast(friendly(e), "err"); } }); }); });
   };
 
+
+  /* ---------------- Awaiting QA (receipt gate) ---------------- */
+  var RC_ST = { awaiting_qa: ["Awaiting QA", "#7B2CBF"], passed: ["Passed", "#2E7D32"], partial: ["Partly passed", "#E07800"], rejected: ["Rejected", "#D32F2F"], cancelled: ["Withdrawn", "#78909C"] };
+  function rcChip(s) { var x = RC_ST[s] || [s, "#607D8B"]; return '<span class="chip" style="--c:' + x[1] + '">' + esc(x[0]) + "</span>"; }
+  VIEWS.qa = function () {
+    var rs = D.receipts || [], wait = rs.filter(function (r) { return r.status === "awaiting_qa"; }), done = rs.filter(function (r) { return r.status !== "awaiting_qa"; });
+    var waitKg = wait.reduce(function (s, r) { var p = M.prod[r.product_id]; return s + (p && p.unit === "kg" ? n(r.qty) : 0); }, 0);
+    return ph("i-shield", "Awaiting QA", "Supplier receipts on hold. Nothing here is in stock: QA passes (all or part) or rejects each receipt in the QA app, and only the passed quantity is posted to the batch and location recorded.",
+        can("inventory_officer") ? '<a class="btn btn--primary" href="#record">' + ic("i-plus") + "New Stock In</a>" : "") +
+      '<div class="kpis" style="grid-template-columns:repeat(4,1fr)">' +
+        kpi("On hold", nf(wait.length, 0), "", wait.length ? fmtQ(waitKg, "kg") + " awaiting QA" : "nothing waiting", wait.length ? "#7B2CBF" : "#2E7D32", "i-shield", "#qa") +
+        kpi("Passed", nf(done.filter(function (r) { return r.status === "passed"; }).length, 0), "", "fully passed (recent)", "#2E7D32", "i-check", "#qa") +
+        kpi("Partly passed", nf(done.filter(function (r) { return r.status === "partial"; }).length, 0), "", "part rejected", "#E07800", "i-scale", "#qa") +
+        kpi("Rejected", nf(done.filter(function (r) { return r.status === "rejected"; }).length, 0), "", "never entered stock", "#D32F2F", "i-ban", "#qa") +
+      "</div>" +
+      '<div class="panel" style="border-top:4px solid #7B2CBF;margin-bottom:16px"><div class="panel__h">' + ic("i-clock") + "On hold · awaiting QA<small>" + wait.length + "</small></div>" +
+      (wait.length ? '<table class="tbl"><thead><tr><th>Receipt</th><th>Product</th><th class="r">Qty</th><th>To location</th><th>Lot · supplier</th><th>Expiry</th><th>Submitted</th>' + (can("inventory_officer") ? "<th></th>" : "") + "</tr></thead><tbody>" + wait.map(function (r) {
+        var p = M.prod[r.product_id] || { unit: "kg", name: "?" };
+        return '<tr><td class="mono"><b>' + esc(r.code) + "</b></td><td><b>" + esc(p.name) + "</b><div>" + catChip(catOf(p)) + '</div></td><td class="r num"><b>' + esc(fmtQ(r.qty, p.unit)) + "</b></td><td>" + esc((M.loc[r.location_id] || {}).name) + '</td><td><span class="mono">' + esc(r.lot_no) + "</span>" + (r.supplier ? '<div class="muted">' + esc(r.supplier) + "</div>" : "") + "</td><td>" + (r.expiry_date ? expChip(r.expiry_date) : '<span class="muted">—</span>') +
+          "</td><td>" + esc(lagos(r.created_at)) + '<div class="muted">' + esc((r.created_by || "").replace(/ \(.*\)$/, "")) + "</div></td>" + (can("inventory_officer") ? '<td class="r"><button class="btn btn--sm btn--danger" data-wd="' + r.id + '">Withdraw</button></td>' : "") + "</tr>";
+      }).join("") + "</tbody></table>" : '<div class="empty">No receipts on hold. Stock In submissions appear here until QA decides.</div>') + "</div>" +
+      '<div class="panel"><div class="panel__h">' + ic("i-log") + "Decided<small>latest " + done.length + "</small></div>" +
+      (done.length ? '<div class="tblwrap" style="max-height:480px"><table class="tbl"><thead><tr><th>Receipt</th><th>Product</th><th class="r">Received</th><th class="r">Passed</th><th class="r">Rejected</th><th>Status</th><th>Reason / QA note</th><th>Decided</th></tr></thead><tbody>' + done.map(function (r) {
+        var p = M.prod[r.product_id] || { unit: "kg", name: "?" };
+        return '<tr><td class="mono">' + esc(r.code) + "</td><td>" + esc(p.name) + '</td><td class="r num">' + esc(fmtQ(r.qty, p.unit)) + '</td><td class="r num pos">' + (r.passed_qty != null && n(r.passed_qty) ? esc(fmtQ(r.passed_qty, p.unit)) : "—") + '</td><td class="r num' + (n(r.rejected_qty) ? " neg" : "") + '">' + (n(r.rejected_qty) ? esc(fmtQ(r.rejected_qty, p.unit)) : "—") + "</td><td>" + rcChip(r.status) +
+          "</td><td>" + esc(r.reason) + (r.qa_note ? '<div class="muted">' + esc(r.qa_note) + "</div>" : "") + "</td><td>" + esc(lagos(r.decided_at)) + '<div class="muted">' + esc((r.decided_by || "").replace(/ \(.*\)$/, "")) + "</div></td></tr>";
+      }).join("") + "</tbody></table></div>" : '<div class="empty">No decisions yet.</div>') + "</div>";
+  };
+  AFTER.qa = function (root) {
+    $$("[data-wd]", root).forEach(function (b) { b.addEventListener("click", function () {
+      var why = prompt("Withdraw this receipt before QA? Give a reason (e.g. entered twice)."); if (!why) return;
+      busy(b, async function () { try { await INV.cancelReceipt(+b.dataset.wd, why); toast("Receipt withdrawn. Nothing was added to stock.", "ok"); await reload(); } catch (e) { toast(friendly(e), "err"); } });
+    }); });
+  };
+
+  /* ---------------- Incoming from Production ---------------- */
+  VIEWS.incoming = function () {
+    var ts = D.transfers || [], pend = ts.filter(function (t) { return t.status === "pending"; }), recd = ts.filter(function (t) { return t.status === "received"; }).slice(0, 60);
+    var pendKg = pend.reduce(function (s, t) { return s + n(t.qty_sent); }, 0), rk = can("inventory_officer");
+    var groups = {}; pend.slice().sort(function (a, b) { return a.id - b.id; }).forEach(function (t) { var k = t.run_id; (groups[k] = groups[k] || []).push(t); });
+    return ph("i-truck", "Incoming from Production", "Outputs of completed production runs. They are added to stock only when you confirm receipt (quantity and location; give a reason if it differs). Each receipt becomes a new batch traced to its run — no QA check needed for production.",
+        '<a class="btn" href="' + esc(CFG.mfgUrl || "../manufacturing/") + '">' + ic("i-swap") + "Open Manufacturing</a>") +
+      '<div class="kpis" style="grid-template-columns:repeat(3,1fr)">' +
+        kpi("Waiting for receipt", nf(pend.length, 0), "", pend.length ? fmtQ(pendKg, "kg") + " sent by Production" : "nothing waiting", pend.length ? "#E07800" : "#2E7D32", "i-truck", "#incoming") +
+        kpi("Runs waiting", nf(Object.keys(groups).length, 0), "", "production runs", "#1E6FE0", "i-box", "#incoming") +
+        kpi("Received today", nf(recd.filter(function (t) { return t.received_at && lagos(t.received_at, { hour: undefined, minute: undefined, year: "numeric" }) === lagos(new Date().toISOString(), { hour: undefined, minute: undefined, year: "numeric" }); }).reduce(function (s, t) { return s + n(t.received_qty); }, 0), 1), "kg", "confirmed today", "#2E7D32", "i-check", "#incoming") +
+      "</div>" +
+      (pend.length ? Object.keys(groups).map(function (k) {
+        var g = groups[k], run = g[0].mfg_runs || {};
+        return '<div class="panel" style="margin-bottom:14px;border-top:4px solid #E07800"><div class="panel__h">' + ic("i-box") + '<span class="mono">' + esc(run.code || "#" + k) + "</span> · " + esc(run.recipe_name || "") + "<small>run date " + esc(fmtDay(run.run_date)) + " · sent " + esc(lagos(g[0].sent_at)) + " by " + esc((g[0].sent_by || "").replace(/ \(.*\)$/, "")) + "</small></div>" +
+          '<table class="tbl"><thead><tr><th>Product</th><th class="r">Sent</th>' + (rk ? "<th></th>" : "<th>Status</th>") + "</tr></thead><tbody>" + g.map(function (t) {
+            var p = M.prod[t.product_id] || { unit: "kg", name: "?" };
+            return "<tr><td><b>" + esc(p.name) + "</b> " + (p.production_only ? '<span class="chip chip--violet">production only</span>' : "") + '</td><td class="r num"><b>' + esc(fmtQ(t.qty_sent, p.unit)) + "</b></td><td class=\"r\">" + (rk ? '<button class="btn btn--ok btn--sm" data-recv="' + t.id + '">' + ic("i-check") + "Receive…</button>" : '<span class="chip chip--low">pending receipt</span>') + "</td></tr>";
+          }).join("") + "</tbody></table></div>";
+      }).join("") : '<div class="panel" style="margin-bottom:16px"><div class="empty">Nothing waiting from Production.</div></div>') +
+      '<div class="panel"><div class="panel__h">' + ic("i-log") + "Recently received<small>" + recd.length + "</small></div>" +
+      (recd.length ? '<div class="tblwrap" style="max-height:420px"><table class="tbl"><thead><tr><th>Received</th><th>Run</th><th>Product</th><th class="r">Sent</th><th class="r">Received</th><th>Location · lot</th><th>By</th></tr></thead><tbody>' + recd.map(function (t) {
+        var p = M.prod[t.product_id] || { unit: "kg", name: "?" }, run = t.mfg_runs || {}, diff = n(t.received_qty) !== n(t.qty_sent);
+        return "<tr><td>" + esc(lagos(t.received_at)) + '</td><td class="mono">' + esc(run.code || "") + "</td><td>" + esc(p.name) + '</td><td class="r num">' + esc(fmtQ(t.qty_sent, p.unit)) + '</td><td class="r num' + (diff ? " neg" : " pos") + '"><b>' + esc(fmtQ(t.received_qty, p.unit)) + "</b>" + (diff ? '<div class="muted" style="font-weight:400">' + esc(t.reason) + "</div>" : "") + "</td><td>" + esc((M.loc[t.location_id] || {}).name || "") + (t.lot_no ? ' · <span class="mono">' + esc(t.lot_no) + "</span>" : "") + (t.expiry_date ? '<div class="muted">exp ' + esc(fmtDay(t.expiry_date)) + "</div>" : "") + "</td><td>" + esc((t.received_by || "").replace(/ \(.*\)$/, "")) + "</td></tr>";
+      }).join("") + "</tbody></table></div>" : '<div class="empty">No production received yet.</div>') + "</div>";
+  };
+  AFTER.incoming = function (root) {
+    $$("[data-recv]", root).forEach(function (b) { b.addEventListener("click", function () { receiveDialog((D.transfers || []).filter(function (t) { return t.id === +b.dataset.recv; })[0]); }); });
+  };
+  function receiveDialog(t) {
+    if (!t) return;
+    var p = M.prod[t.product_id] || { unit: "kg", name: "?" }, run = t.mfg_runs || {};
+    dlg("Receive from production · " + (run.code || ""), '<p class="muted" style="margin:0 0 12px"><b>' + esc(p.name) + "</b> — Production sent <b>" + esc(fmtQ(t.qty_sent, p.unit)) + "</b> (run " + esc(run.code || "") + ", " + esc(run.recipe_name || "") + "). Stock is added now, as a new batch: lot <span class=\"mono\">" + esc(run.code || "") + "-n</span>, production date " + esc(fmtDay(run.run_date)) + ".</p>" +
+      '<div class="form" style="grid-template-columns:1fr 1fr 1fr"><label class="f">Quantity received <span class="hint">(kg)</span><input class="in num" id="rvQ" type="number" min="0" step="0.001" value="' + esc(r3(t.qty_sent)) + '" /></label>' +
+      '<label class="f">Into location<select class="in" id="rvL">' + locOptions((D.locations[0] || {}).id, null, true, false) + "</select></label>" +
+      '<label class="f">Expiry date <span class="hint">(optional)</span><input class="in" id="rvE" type="date" min="' + esc(D.today) + '" /></label>' +
+      '<label class="f span3">Reason <span class="hint" id="rvH">(required only if the quantity differs from what was sent)</span><input class="in" id="rvR" maxlength="300" placeholder="e.g. re-weighed at the cold room" /></label></div>' +
+      '<div class="formfoot"><button class="btn btn--ok" id="rvGo">' + ic("i-check") + 'Confirm receipt</button><button class="btn" id="rvX">Cancel</button></div>', function (b) {
+        $("#rvX", b).addEventListener("click", closeDlg);
+        $("#rvQ", b).addEventListener("input", function () { var d = r3($("#rvQ", b).value) !== r3(t.qty_sent); $("#rvH", b).innerHTML = d ? '<b class="neg">(required: differs from the ' + esc(fmtQ(t.qty_sent, p.unit)) + " sent)</b>" : "(required only if the quantity differs from what was sent)"; });
+        $("#rvGo", b).addEventListener("click", function (e) {
+          busy(e.currentTarget, async function () {
+            try {
+              var res = await INV.receiveTransfer({ id: t.id, qty: +$("#rvQ", b).value, location: +$("#rvL", b).value, expiry: $("#rvE", b).value || null, reason: $("#rvR", b).value });
+              closeDlg(); toast("Received " + fmtQ(+$("#rvQ", b).value, p.unit) + " " + p.name + (res.lot ? " · lot " + res.lot : "") + ".", "ok"); await reload();
+            } catch (er) { toast(friendly(er), "err"); }
+          });
+        });
+      });
+  }
+
   /* ---------------- Locations ---------------- */
   VIEWS.locations = function () {
     var edit = can("production_manager");
@@ -763,7 +857,7 @@
     var ms = D.members || [];
     var pend = ms.filter(function (m) { return m.status === "pending"; }), act = ms.filter(function (m) { return m.status === "active"; }), rem = ms.filter(function (m) { return m.status === "removed"; });
     function roleSel(id, cur, dis) { return '<select class="in" style="width:auto" data-role="' + id + '"' + (dis ? " disabled" : "") + ">" + ["admin", "production_manager", "inventory_officer", "viewer"].map(function (r) { return '<option value="' + r + '"' + (cur === r ? " selected" : "") + ">" + ROLE_LABEL[r] + "</option>"; }).join("") + "</select>"; }
-    return ph("i-users", "Users & access", "Same sign-in as QA Document Control. Inventory access and role are separate: new people appear here as pending until you approve them.") +
+    return ph("i-users", "Users & access", "Same sign-in as QA Document Control. These roles also apply in Manufacturing. QA receipt decisions use the QA app roles (Editor/Admin). Inventory access and role are separate: new people appear here as pending until you approve them.") +
       '<div class="panel" style="margin-bottom:16px;border-top:4px solid #E07800"><div class="panel__h">' + ic("i-clock") + "Waiting for approval<small>" + pend.length + "</small></div>" +
       (pend.length ? '<table class="tbl"><thead><tr><th>Person</th><th>Requested</th><th>Role</th><th></th></tr></thead><tbody>' + pend.map(function (m) {
         return "<tr><td><b>" + esc(m.full_name || m.email) + '</b><div class="muted">' + esc(m.email) + "</div></td><td>" + esc(lagos(m.requested_at)) + "</td><td>" + roleSel(m.user_id, "inventory_officer") + '</td><td class="r"><button class="btn btn--ok btn--sm" data-approve="' + m.user_id + '">Approve</button> <button class="btn btn--danger btn--sm" data-remove="' + m.user_id + '">Decline</button></td></tr>';
@@ -779,9 +873,9 @@
       '<label class="f">Email<input class="in" id="umE" type="email" placeholder="name@meatsrus.ng" /></label><label class="f">Role' + roleSel("new", "inventory_officer").replace('data-role="new"', 'id="umR"') + "</label></div>" +
       '<div class="formfoot"><button class="btn btn--primary" id="umGo">Give access</button></div>' +
       '<div class="panel__h" style="margin-top:16px">' + ic("i-check") + 'What each role can do</div><table class="tbl"><tbody>' +
-      "<tr><td><b>Viewer</b></td><td>Read-only: every screen and report, no changes.</td></tr>" +
-      "<tr><td><b>Inventory Officer</b></td><td>Stock In/Out, transfers, stock-take counts, add products. Daily figures for today and yesterday.</td></tr>" +
-      "<tr><td><b>Production Manager</b></td><td>All of the above + adjustments, approve stock-take variances, reorder levels, locations, sub-categories, full history and reports.</td></tr>" +
+      "<tr><td><b>Viewer</b></td><td>Read-only: every screen and report (Inventory and Manufacturing), no changes.</td></tr>" +
+      "<tr><td><b>Inventory Officer</b></td><td>Stock In (submitted to QA), Stock Out, transfers, receive production transfers, stock-take counts, add products. Daily figures for today and yesterday.</td></tr>" +
+      "<tr><td><b>Production Manager</b></td><td>All of the above + runs production and edits recipes (Manufacturing), adjustments, approve stock-take variances, reorder levels, locations, sub-categories, full history and reports.</td></tr>" +
       "<tr><td><b>Admin</b></td><td>Everything, including users and access.</td></tr></tbody></table></div></div>";
   };
   AFTER.users = function (root) {
@@ -802,7 +896,7 @@
       '<div class="tblwrap"><table class="tbl" id="acT"><thead><tr><th style="width:130px">When (Lagos)</th><th>Who</th><th>Role</th><th>Kind</th><th>What</th></tr></thead><tbody></tbody></table></div><p class="hint" style="margin:8px 2px 0">Latest 400 entries.</p></div>';
   };
   AFTER.activity = function () {
-    var kc = { stock_in: "ok", stock_out: "low", transfer: "info", adjust: "violet", blocked: "bad", stocktake: "info", rollover: "closed", access: "live", product: "info", location: "info", category: "info", setting: "info", seed: "closed", opening: "info" };
+    var kc = { stock_in: "ok", stock_out: "low", transfer: "info", adjust: "violet", blocked: "bad", stocktake: "info", rollover: "closed", access: "live", product: "info", location: "info", category: "info", setting: "info", seed: "closed", opening: "info", qa_receipt: "violet", production: "info", production_in: "ok", recipe: "live" };
     function rows() {
       var q = ui.actQ.trim().toLowerCase();
       return D.activity.filter(function (a) { return (ui.actKind === "all" || a.kind === ui.actKind) && (!q || (a.detail + " " + a.who).toLowerCase().indexOf(q) >= 0); });
@@ -891,6 +985,7 @@
     $("#topSub").innerHTML = esc(M.root ? M.root.name : "Animal Products") + " · " + D.products.length + " products · <em>" + esc(fmtDay(D.today, true)) + "</em>";
     $("#footInfo").textContent = "Signed in as " + D.me.email + " · day closes at 00:00 Lagos (WAT) · figures in kg (grams under 1 kg), eggs in crates";
     $("#qaLink").href = CFG.qaUrl || "../";
+    if ($("#mfgLink")) $("#mfgLink").href = CFG.mfgUrl || "../manufacturing/";
   }
   async function start() {
     var s = await INV.session();

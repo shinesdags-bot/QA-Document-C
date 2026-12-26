@@ -4,6 +4,7 @@ window.INV_CONFIG = {
   url: "https://lqtuwtfwyrhhvkebkgax.supabase.co",
   anonKey: "sb_publishable_HqIM1cQJAK7mg8hc7-Pypg_4BgyukIL",
   qaUrl: "../",
+  mfgUrl: "../manufacturing/",
   // Shares the QA app's session key on purpose: signing in to one app signs you in to the other (same account).
   storageKey: "mru-qa-auth"
 };

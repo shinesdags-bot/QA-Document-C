@@ -57,12 +57,15 @@
         rpc("inv_overview", { p_days: 14 }),
         all("inv_activity", "*", function (q) { return q.order("id", { ascending: false }).limit(400); }),
         all("inv_stocktakes", "*", function (q) { return q.order("id", { ascending: false }).limit(100); }),
-        all("inv_movements", "*", function (q) { return q.order("id", { ascending: false }).limit(600); })
+        all("inv_movements", "*", function (q) { return q.order("id", { ascending: false }).limit(600); }),
+        all("inv_receipts", "*", function (q) { return q.order("id", { ascending: false }).limit(300); }),
+        all("mfg_transfers", "*,mfg_runs(code,run_date,recipe_name,stage)", function (q) { return q.order("id", { ascending: false }).limit(400); })
       ]);
       var out = {
         access: "ok", me: me, role: me.effective, today: t, sync: sync,
         categories: res[0], locations: res[1], products: res[2], batches: res[3], stock: res[4], daily: res[5],
-        settings: {}, alerts: res[7], overview: res[8], activity: res[9], stocktakes: res[10], movements: res[11], members: []
+        settings: {}, alerts: res[7], overview: res[8], activity: res[9], stocktakes: res[10], movements: res[11], members: [],
+        receipts: res[12], transfers: res[13]
       };
       res[6].forEach(function (r) { out.settings[r.key] = r.value; });
       if (me.effective === "admin") out.members = await all("inv_members", "*", function (q) { return q.order("requested_at", { ascending: false }); });
@@ -93,6 +96,9 @@
       stockOut: function (a) { return rpc("inv_stock_out", { p_product: a.product, p_location: a.location, p_qty: a.qty, p_type: a.type, p_batch: a.batch || null, p_note: a.note || "" }); },
       transfer: function (a) { return rpc("inv_transfer", { p_product: a.product, p_from: a.from, p_to: a.to, p_qty: a.qty, p_batch: a.batch || null, p_note: a.note || "" }); },
       adjust: function (a) { return rpc("inv_adjust", { p_product: a.product, p_location: a.location, p_delta: a.delta, p_reason: a.reason, p_batch: a.batch || null }); },
+      // QA receipt gate + production transfers
+      cancelReceipt: function (id, reason) { return rpc("inv_receipt_cancel", { p_id: id, p_reason: reason || "" }); },
+      receiveTransfer: function (a) { return rpc("inv_receive_transfer", { p_id: a.id, p_qty: a.qty, p_location: a.location, p_expiry: a.expiry || null, p_reason: a.reason || "" }); },
       // master data
       addProduct: function (cat, name, reorder) { return rpc("inv_add_product", { p_category: cat, p_name: name, p_reorder: reorder || 0 }); },
       updateProduct: function (id, f) { return rpc("inv_update_product", { p_id: id, p_name: f.name == null ? null : f.name, p_reorder: f.reorder == null ? null : f.reorder, p_active: f.active == null ? null : f.active }); },

@@ -91,8 +91,9 @@
     .top .btn:hover { background: #2D8CFF33; }
     .tabs { background: var(--ink); border-top: 1px solid #1E6FE033; }
     .tabs nav { max-width: 1360px; margin: 0 auto; display: flex; gap: 0; padding: 0 10px; overflow-x: auto; }
-    .tabs a { display: inline-flex; align-items: center; gap: 6px; padding: 11px 8.5px 10px; color: #B8C6DE; text-decoration: none; font: 500 13px/1 var(--sans); border-bottom: 3px solid transparent; white-space: nowrap; }
-    .tabs a .ic { width: 16px; height: 16px; }
+    .tabs a { display: inline-flex; align-items: center; gap: 5px; padding: 11px 6px 10px; color: #B8C6DE; text-decoration: none; font: 500 13px/1 var(--sans); border-bottom: 3px solid transparent; white-space: nowrap; }
+    .tabs a .ic { width: 15px; height: 15px; }
+    .tabs a { font-size: 12.5px; }
     .tabs a:hover { color: #fff; background: #ffffff0d; }
     .tabs a.on { color: #fff; border-bottom-color: var(--edge); background: linear-gradient(180deg, transparent, #1E6FE026); }
     .tabs a .badge { min-width: 18px; padding: 1px 6px; border-radius: 999px; background: #D32F2F; color: #fff; font: 600 10.5px/1.5 var(--sans); text-align: center; }
@@ -254,6 +255,8 @@
       <symbol id="i-check" viewBox="0 0 24 24"><path d="m5 12 5 5 9-10"/></symbol>
       <symbol id="i-scale" viewBox="0 0 24 24"><path d="M12 3v18M5 21h14M3 8h18"/><path d="m6 8-3 6a3 3 0 0 0 6 0zM18 8l-3 6a3 3 0 0 0 6 0z"/></symbol>
       <symbol id="i-egg" viewBox="0 0 24 24"><path d="M12 3c3.5 0 7 6 7 11a7 7 0 0 1-14 0c0-5 3.5-11 7-11z"/></symbol>
+      <symbol id="i-truck" viewBox="0 0 24 24"><path d="M2 6h12v10H2z"/><path d="M14 10h4l3 3v3h-7"/><circle cx="6" cy="18" r="2"/><circle cx="17" cy="18" r="2"/></symbol>
+      <symbol id="i-shield" viewBox="0 0 24 24"><path d="M12 3 4 6v6c0 5 3.5 8 8 9 4.5-1 8-4 8-9V6z"/><path d="m9 12 2 2 4-4"/></symbol>
     </defs>
   </svg>
 
@@ -276,7 +279,7 @@
         <img class="top__logo" src="mru-inventory-logo.webp" alt="Meats 'R' Us Inventory" width="62" height="62" />
         <div class="top__title"><b>Meats R Us Inventory</b><span id="topSub">Animal Products · cold-room stock</span></div>
         <div class="top__right">
-          <div class="appswitch" aria-label="Switch app"><a id="qaLink" href="../">QA Document Control</a><span>Inventory</span></div>
+          <div class="appswitch" aria-label="Switch app"><a id="qaLink" href="../">QA Document Control</a><span>Inventory</span><a id="mfgLink" href="../manufacturing/" title="Open Meats R Us Manufacturing (same sign-in)">Manufacturing →</a></div>
           <button class="btn btn--sm" id="btnRefresh" title="Reload data"><svg class="ic"><use href="#i-refresh"/></svg>Refresh</button>
           <div class="who"><b id="whoName"></b><span><span class="rolechip" id="whoRole"></span></span></div>
           <button class="btn btn--sm" id="btnOut">Sign out</button>
