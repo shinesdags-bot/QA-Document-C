@@ -626,7 +626,7 @@
         '<label class="f" style="grid-auto-flow:column;align-items:center;gap:6px;color:var(--navy)">From<input class="in" type="date" id="yF" value="' + ui.repFrom + '" max="' + D.today + '" /></label>' +
         '<label class="f" style="grid-auto-flow:column;align-items:center;gap:6px;color:var(--navy)">To<input class="in" type="date" id="yT" value="' + ui.repTo + '" max="' + D.today + '" /></label>' +
         '<button class="btn" id="yCsv">' + ic("i-dl") + 'CSV</button><button class="btn" id="yPrint">' + ic("i-print") + "Print</button>") +
-      '<div class="printhead"><img src="mru-inventory-logo.png" alt="" /><div><b>Meats R Us · Yield &amp; waste</b><div>' + fmtDay(ui.repFrom) + " – " + fmtDay(ui.repTo) + "</div></div></div><div id=\"yBody\"></div>";
+      '<div class="printhead"><img src="mru-production-logo.png" alt="" /><div><b>Meats R Us · Yield &amp; waste</b><div>' + fmtDay(ui.repFrom) + " – " + fmtDay(ui.repTo) + "</div></div></div><div id=\"yBody\"></div>";
   };
   AFTER.yield = function () {
     function draw() {
