@@ -7,8 +7,8 @@
   "use strict";
   var TABLES = ["branches", "members", "categories", "menu_items", "ingredients", "reorder_levels", "recipe_lines", "suppliers",
     "stock_moves", "shifts", "sales", "expenses", "purchase_orders", "transfers", "stocktakes", "qa_checks", "qa_ncrs", "activity",
-    "customers", "cards", "card_txns", "complaints", "alerts", "menu_availability", "settings"];
-  var DB_NAME = "street-suya", DB_VER = 3;
+    "customers", "cards", "card_txns", "complaints", "alerts", "menu_availability", "menu_changes", "settings"];
+  var DB_NAME = "street-suya", DB_VER = 4;
 
   function make(opts) {
     opts = opts || {};

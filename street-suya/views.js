@@ -131,7 +131,7 @@
       (m.price == null ? '<p class="small muted">Until a price is set this item shows as “Price needed” on the POS and cannot be sold.</p>' : ""), '<button class="btn" data-act="close-modal">Cancel</button><button class="btn red" id="pok">Save price</button>', "narrow");
     $("#pok", o).onclick = async function () {
       var p = U.num("#pp", o); if (p == null || p <= 0) return U.toast("Enter a price above 0.", "err");
-      await W([{ table: "menu_items", row: Object.assign({}, m, { price: p }) }, act("price", SS.itemLabel(m) + " price " + (m.price == null ? "set to " : "changed " + N(m.price) + " → ") + N(p), m.id, null)]);
+      await W([{ table: "menu_items", row: Object.assign({}, m, { price: p }) }, act("price", SS.itemLabel(m) + " price " + (m.price == null ? "set to " : "changed " + N(m.price) + " → ") + N(p), m.id)]);
       U.closeModal(); U.toast("Price saved.", "ok"); rerender();
     };
   };
@@ -768,79 +768,216 @@
   };
 
   /* ======================= MENU & RECIPES ======================= */
+  // Product editing (v1.2): Managers + Admin/CEO/Accountant add/edit menu items, stock items and recipes, and switch them on/off
+  // (never deleted). The server enforces the same rule (suya._allowed + suya._menu_check) and logs every change (suya.menu_changes).
+  function canEditMenu() { return full() || role() === "manager"; }
+  function slug(s) { return String(s || "").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 30) || "item"; }
+  var UNITS = ["kg", "g", "L", "ml", "pcs", "bag", "crate", "bottle", "pack", "portion"];
+  function unitOpts(sel) { var l = UNITS.indexOf(sel) < 0 && sel ? UNITS.concat([sel]) : UNITS; return l.map(function (u) { return "<option" + (u === (sel || "pcs") ? " selected" : "") + ">" + esc(u) + "</option>"; }).join(""); }
+  function photoSrc(p) { return U.photoSrc(p); }
+  function catOpts(sel) { return all("categories").sort(function (a, b) { return a.sort - b.sort; }).map(function (c) { return '<option value="' + c.id + '"' + (c.id === sel ? " selected" : "") + ">" + esc(c.name) + "</option>"; }).join(""); }
+  function usedBy(ingId) {
+    var direct = all("menu_items", function (m) { return m.item_type === "direct" && m.stock_item_id === ingId; });
+    var rec = all("recipe_lines", function (r) { return r.ingredient_id === ingId; }).map(function (r) { return get("menu_items", r.menu_item_id); }).filter(Boolean);
+    var seen = {}, out = []; direct.concat(rec).forEach(function (m) { if (!seen[m.id]) { seen[m.id] = 1; out.push(m); } }); return out;
+  }
+  var FIELD = { name: "Name", variant: "Size", description: "Description", category_id: "Category", price: "Price", item_type: "Type", stock_item_id: "Stock item", photo: "Photo", active: "On sale",
+    unit: "Unit", kind: "Kind", cost: "Cost", qty: "Qty", ingredient_id: "Stock item", menu_item_id: "Item", deleted: "Removed", colour: "Colour", recipe_needs_review: "Recipe draft", needs_review: "Draft" };
+  function fmtVal(k, v) {
+    if (v == null || v === "") return "—";
+    if (k === "price" || k === "cost") return N(v);
+    if (k === "category_id") { var c = get("categories", v); return c ? c.name : v; }
+    if (k === "stock_item_id" || k === "ingredient_id") return U.ing(v).name || v;
+    if (k === "active") return v ? "on" : "off";
+    if (k === "item_type") return v === "direct" ? "direct-sale" : "made";
+    return String(v).length > 40 ? String(v).slice(0, 40) + "…" : String(v);
+  }
   function menu(main) {
-    var tab = vs("mnTab", "items"), cats = all("categories").sort(function (a, b) { return a.sort - b.sort; });
-    var head = pageH("Menu, recipes & ingredients", "Prices follow the menu board and apply to both branches. Recipes decide what each sale takes out of stock.") +
-      tabsHtml("mnTab", [["items", "Menu items"], ["recipes", "Recipes"], ["ingredients", "Ingredients"]]);
+    var tab = vs("mnTab", "items"), cats = all("categories").sort(function (a, b) { return a.sort - b.sort; }), ed = canEditMenu();
+    if (tab === "log" && !ed) tab = S.viewState.mnTab = "items";
+    var btn = !ed ? "" : tab === "items" ? '<button class="btn red" data-act="mi-edit">+ New menu item</button>' : tab === "ingredients" ? '<button class="btn red" data-act="ing-edit">+ New stock item</button>' : "";
+    var head = pageH("Menu, recipes & stock items", "One price list for both branches. " + (ed ? "Managers, Admin, CEO and Accountant add and edit items; every change is logged." : "Read-only for your role."), btn) +
+      tabsHtml("mnTab", [["items", "Menu items"], ["recipes", "Recipes"], ["ingredients", "Stock items"]].concat(ed ? [["log", "Change log"]] : []));
     if (tab === "items") {
-      var oh = U.branchOnHand(S.branch);
-      main.innerHTML = head + '<div class="banner blue">🥤 <span><b>Direct-sale</b> items (drinks and anything resold as-is) take 1 from their own stock item per sale and show “Out of stock” at 0 — stock comes in through Purchases (after QA and Inventory approval) or opening stock. <b>Made</b> items follow their recipe. <b>86</b> marks an item unavailable at ' + esc(bname(S.branch)) + " only.</span></div>" + cats.map(function (c) {
-        return '<div class="card mb"><h3><span class="dotc" style="background:' + c.colour + '"></span>' + esc(c.name) + '</h3><table class="t"><tr><th style="width:70px"></th><th>Item</th><th>Sold as</th><th class="num">Price</th><th>On sale</th><th>At ' + esc(bname(S.branch)) + '</th><th></th></tr>' + all("menu_items", function (m) { return m.category_id === c.id; }).sort(function (a, b) { return a.sort - b.sort; }).map(function (m) {
+      var oh = U.branchOnHand(S.branch), showOff = vs("mnOff", false), nOff = all("menu_items", function (m) { return m.active === false; }).length;
+      main.innerHTML = head + '<div class="banner blue">🥤 <span><b>Direct-sale</b> items (drinks and anything resold as-is) take 1 from their own stock item per sale and show “Out of stock” at 0. <b>Made</b> items follow their recipe. <b>86</b> marks an item unavailable at ' + esc(bname(S.branch)) + " only. <b>Switched-off</b> items leave the POS but stay in past sales.</span></div>" +
+        (nOff ? '<label class="row small mb"><input type="checkbox" data-change="mn-off"' + (showOff ? " checked" : "") + "> Show " + nOff + " switched-off item" + (nOff > 1 ? "s" : "") + "</label>" : "") + cats.map(function (c) {
+        var items = all("menu_items", function (m) { return m.category_id === c.id && (showOff || m.active !== false); }).sort(function (a, b) { return a.sort - b.sort; });
+        return '<div class="card mb"><h3><span class="dotc" style="background:' + c.colour + '"></span>' + esc(c.name) + '</h3><table class="t"><tr><th style="width:70px"></th><th>Item</th><th>Sold as</th><th class="num">Price</th><th>On sale</th><th>At ' + esc(bname(S.branch)) + '</th><th></th></tr>' + items.map(function (m) {
           var direct = m.item_type === "direct" && m.stock_item_id, n86 = U.is86(m.id), q = direct ? (oh[m.stock_item_id] || 0) : null;
-          return '<tr><td>' + (m.photo ? '<img class="thumb" src="img/' + esc(m.photo) + '" alt="">' : '<span class="thumb e">🍢</span>') + "</td><td><b>" + esc(SS.itemLabel(m)) + '</b><div class="tiny muted">' + esc(m.description) + "</div></td><td>" +
-            (direct ? '<span class="chip blue">Direct-sale</span> <span class="small">' + esc(U.ing(m.stock_item_id).name) + "</span>" : '<span class="chip">Made · recipe</span>') + '</td><td class="num">' + (m.price == null ? '<span class="chip red">not set</span>' : N(m.price)) + "</td><td>" + (m.active !== false ? '<span class="chip green">yes</span>' : '<span class="chip">hidden</span>') + "</td><td>" +
-            (n86 ? '<span class="chip black">86 · unavailable</span>' : direct ? (q > 0 ? '<span class="chip green">' + SS.qtyFmt(q) + " in stock</span>" : '<span class="chip red">out of stock</span>') : '<span class="chip green">available</span>') +
-            '</td><td class="nowrap"><button class="btn sm" data-act="desk-price" data-id="' + m.id + '">Price</button> <button class="btn sm" data-act="mi-type" data-id="' + m.id + '">Type</button> <button class="btn sm" data-act="mi-86" data-id="' + m.id + '">' + (n86 ? "Back on" : "86") + '</button> <button class="btn sm" data-act="mi-toggle" data-id="' + m.id + '">' + (m.active !== false ? "Hide" : "Show") + "</button></td></tr>"; }).join("") + "</table></div>"; }).join("");
+          return '<tr data-mi="' + esc(m.id) + '"' + (m.active === false ? ' class="muted"' : "") + "><td>" + (m.photo ? '<img class="thumb" src="' + esc(photoSrc(m.photo)) + '" alt="">' : '<span class="thumb e">🍢</span>') + "</td><td><b>" + esc(SS.itemLabel(m)) + '</b><div class="tiny muted">' + esc(m.description) + "</div></td><td>" +
+            (direct ? '<span class="chip blue">Direct-sale</span> <span class="small">' + esc(U.ing(m.stock_item_id).name) + "</span>" : '<span class="chip">Made · recipe</span>') + '</td><td class="num">' + (m.price == null ? '<span class="chip red">not set</span>' : N(m.price)) + "</td><td>" + (m.active !== false ? '<span class="chip green">on</span>' : '<span class="chip">off</span>') + "</td><td>" +
+            (m.active === false ? "" : n86 ? '<span class="chip black">86 · unavailable</span>' : direct ? (q > 0 ? '<span class="chip green">' + SS.qtyFmt(q) + " in stock</span>" : '<span class="chip red">out of stock</span>') : '<span class="chip green">available</span>') +
+            '</td><td class="nowrap">' + (ed ? '<button class="btn sm red" data-act="mi-edit" data-id="' + m.id + '">Edit</button> ' + (m.active !== false ? '<button class="btn sm" data-act="mi-86" data-id="' + m.id + '">' + (n86 ? "Back on" : "86") + "</button> " : "") + '<button class="btn sm" data-act="mi-toggle" data-id="' + m.id + '">' + (m.active !== false ? "Switch off" : "Switch on") + "</button>" : "") + "</td></tr>"; }).join("") +
+          (items.length ? "" : '<tr><td colspan="7" class="muted small">No items in this category yet.</td></tr>') + "</table></div>"; }).join("");
     } else if (tab === "recipes") {
-      var items = all("menu_items").sort(function (a, b) { return (a.category_id + a.sort) < (b.category_id + b.sort) ? -1 : 1; }), rl = all("recipe_lines"), c = costs();
+      var items = all("menu_items", function (m) { return m.active !== false; }).sort(function (a, b) { return (a.category_id + a.sort) < (b.category_id + b.sort) ? -1 : 1; }), rl = all("recipe_lines"), c = costs();
       var nr = rl.filter(function (r) { return r.needs_review; }).length;
-      main.innerHTML = head + (nr ? '<div class="banner amber">' + nr + " recipe lines are drafts (my estimates). Check each item's quantities and press “Mark reviewed”.</div>" : '<div class="banner green">All recipes reviewed.</div>') +
+      main.innerHTML = head + (nr ? '<div class="banner amber">' + nr + " recipe lines are drafts (my estimates). Check each item's quantities and save it to mark it reviewed.</div>" : '<div class="banner green">All recipes reviewed.</div>') +
         '<div class="card"><table class="t"><tr><th>Item</th><th>Uses per portion</th><th class="num">Cost / portion</th><th class="num">Price</th><th class="num">Margin</th><th></th></tr>' + items.map(function (m) {
-          var lines = rl.filter(function (r) { return r.menu_item_id === m.id; }), cost = 0, miss = false;
+          var direct = m.item_type === "direct" && m.stock_item_id;
+          var lines = direct ? [{ ingredient_id: m.stock_item_id, qty: 1 }] : rl.filter(function (r) { return r.menu_item_id === m.id; }), cost = 0, miss = false;
           lines.forEach(function (r) { if (c[r.ingredient_id] == null) miss = true; else cost += r.qty * c[r.ingredient_id]; });
-          var review = lines.some(function (r) { return r.needs_review; });
-          return "<tr><td><b>" + esc(SS.itemLabel(m)) + "</b>" + (review ? ' <span class="chip amber">draft</span>' : ' <span class="chip green">reviewed</span>') + '</td><td class="small">' + lines.map(function (r) { var i = U.ing(r.ingredient_id); return SS.qtyFmt(r.qty, i.unit) + " " + esc(i.name); }).join(" · ") +
-            '</td><td class="num">' + (lines.length ? (miss ? '<span class="muted" title="Some ingredient costs unknown">≥ </span>' : "") + N(cost) : "") + '</td><td class="num">' + (m.price != null ? N(m.price) : "—") + '</td><td class="num">' + (m.price && !miss && lines.length ? Math.round(100 * (m.price - cost) / m.price) + "%" : "") + '</td><td><button class="btn sm" data-act="rc-edit" data-id="' + m.id + '">Edit</button></td></tr>'; }).join("") + "</table></div>";
+          var review = !direct && lines.some(function (r) { return r.needs_review; });
+          return "<tr><td><b>" + esc(SS.itemLabel(m)) + "</b>" + (direct ? ' <span class="chip blue">direct</span>' : review ? ' <span class="chip amber">draft</span>' : ' <span class="chip green">reviewed</span>') + '</td><td class="small">' + lines.map(function (r) { var i = U.ing(r.ingredient_id); return SS.qtyFmt(r.qty, i.unit) + " " + esc(i.name); }).join(" · ") +
+            '</td><td class="num">' + (lines.length ? (miss ? '<span class="muted" title="Some ingredient costs unknown">≥ </span>' : "") + N(cost) : "") + '</td><td class="num">' + (m.price != null ? N(m.price) : "—") + '</td><td class="num">' + (m.price && !miss && lines.length ? Math.round(100 * (m.price - cost) / m.price) + "%" : "") + "</td><td>" + (ed ? '<button class="btn sm" data-act="mi-edit" data-id="' + m.id + '">Edit</button>' : "") + "</td></tr>"; }).join("") + "</table></div>";
+    } else if (tab === "ingredients") {
+      var ings = all("ingredients").sort(function (a, b) { return ((a.active === false) - (b.active === false)) || (a.sort || 0) - (b.sort || 0); }), cc = costs();
+      main.innerHTML = head + '<div class="small muted mb">Stock items are what the stores hold: ingredients for made items and the bottles/packs sold as direct-sale items. Unit cost comes from the latest stocked purchase; until then the manual cost is used.</div><div class="card"><table class="t"><tr><th>Stock item</th><th>Unit</th><th>Kind</th><th class="num">Manual cost</th><th class="num">Cost used</th><th>Used by</th><th></th></tr>' + ings.map(function (i) {
+        var ub = usedBy(i.id);
+        return "<tr" + (i.active === false ? ' class="muted"' : "") + "><td><b>" + esc(i.name) + "</b>" + (i.needs_review ? ' <span class="chip amber">draft</span>' : "") + (i.active === false ? ' <span class="chip">off</span>' : "") + "</td><td>" + esc(i.unit) + '</td><td class="small">' + esc(i.kind) + '</td><td class="num">' + (i.cost != null ? N(i.cost) : "—") + '</td><td class="num">' + (cc[i.id] != null ? N(cc[i.id]) : "—") + '</td><td class="small">' + (ub.length ? esc(ub.slice(0, 3).map(SS.itemLabel).join(", ")) + (ub.length > 3 ? " +" + (ub.length - 3) : "") : '<span class="muted">—</span>') +
+          '</td><td class="nowrap">' + (ed ? '<button class="btn sm" data-act="ing-edit" data-id="' + i.id + '">Edit</button>' : "") + "</td></tr>"; }).join("") + "</table></div>";
     } else {
-      var ings = all("ingredients").sort(function (a, b) { return (a.sort || 0) - (b.sort || 0); }), cc = costs();
-      main.innerHTML = head + '<div class="row mb"><span class="grow small muted">Unit cost is taken from the latest QA-passed purchase; until then the manual cost below is used.</span><button class="btn red" data-act="ing-edit">+ Ingredient</button></div><div class="card"><table class="t"><tr><th>Ingredient</th><th>Unit</th><th>Kind</th><th class="num">Manual cost</th><th class="num">Cost used</th><th></th></tr>' + ings.map(function (i) {
-        return "<tr><td><b>" + esc(i.name) + "</b>" + (i.needs_review ? ' <span class="chip amber">draft</span>' : "") + (i.active === false ? ' <span class="chip">inactive</span>' : "") + "</td><td>" + esc(i.unit) + '</td><td class="small">' + esc(i.kind) + '</td><td class="num">' + (i.cost != null ? N(i.cost) : "—") + '</td><td class="num">' + (cc[i.id] != null ? N(cc[i.id]) : "—") + '</td><td><button class="btn sm" data-act="ing-edit" data-id="' + i.id + '">Edit</button></td></tr>'; }).join("") + "</table></div>";
+      var log = all("menu_changes").sort(function (a, b) { return a.at < b.at ? 1 : -1; }).slice(0, 300);
+      var TBL = { menu_items: "Menu item", ingredients: "Stock item", recipe_lines: "Recipe", categories: "Category" }, AC = { create: "green", edit: "blue", archive: "", restore: "green", remove: "red" };
+      main.innerHTML = head + '<div class="small muted mb">Every product change by anyone, as recorded by the server (who, when, old → new). Changes made offline appear here once they sync.</div><div class="card"><table class="t"><tr><th>When</th><th>Who</th><th>What</th><th>Change</th><th class="num">Old price</th><th class="num">New price</th></tr>' +
+        (log.length ? log.map(function (x) {
+          var ch = x.changes || {}, det = Object.keys(ch).filter(function (k) { return k !== "id" && k !== "menu_item_id" && (k !== "price" || x.tbl !== "menu_items"); }).map(function (k) { var v = ch[k]; return "<b>" + esc(FIELD[k] || k) + "</b> " + (v && "old" in v ? esc(fmtVal(k, v.old)) + " → " : "") + esc(fmtVal(k, v && v.new)); }).join(" · ");
+          return '<tr><td class="small nowrap">' + esc(U.fmtDT(x.at)) + "</td><td>" + esc(x.actor_name || U.memberName(x.actor)) + '<div class="tiny muted">' + esc(U.ROLE_LABEL[x.actor_role] || x.actor_role || "") + "</div></td><td><b>" + esc(x.item_name) + '</b><div class="tiny muted">' + esc(TBL[x.tbl] || x.tbl) + '</div></td><td class="small"><span class="chip ' + (AC[x.action] || "") + '">' + esc(x.action) + "</span> " + det +
+            '</td><td class="num">' + (x.tbl === "menu_items" && ch.price ? (x.old_price != null ? N(x.old_price) : "—") : "") + '</td><td class="num">' + (x.tbl === "menu_items" && ch.price ? (x.new_price != null ? N(x.new_price) : "—") : "") + "</td></tr>"; }).join("") : '<tr><td colspan="6" class="muted">No changes yet.</td></tr>') + "</table></div>";
     }
   }
+  CHANGE["mn-off"] = function (el) { S.viewState.mnOff = el.checked; rerender(); };
   ACT["mi-86"] = async function (el) {
     var m = get("menu_items", el.getAttribute("data-id")), id = S.branch + ":" + m.id, cur = get("menu_availability", id), on = !(cur && cur.unavailable);
     if (!is("manager")) return U.toast("Only managers mark items unavailable.", "err");
     await W([{ table: "menu_availability", row: { id: id, branch_id: S.branch, menu_item_id: m.id, unavailable: on, note: "" } }, act("menu", SS.itemLabel(m) + (on ? " marked 86 (unavailable)" : " back on sale") + " at " + bname(S.branch), m.id)]);
     U.toast(SS.itemLabel(m) + (on ? " is 86 at " : " is back on sale at ") + bname(S.branch) + ".", "ok"); rerender();
   };
-  ACT["mi-type"] = function (el) {
-    var m = get("menu_items", el.getAttribute("data-id")), direct = m.item_type === "direct";
-    var o = U.modal("How is " + esc(SS.itemLabel(m)) + " sold?", '<label class="row"><input type="radio" name="mt" value="made"' + (direct ? "" : " checked") + '> <span><b>Made</b> — cooked/assembled here; each sale takes its recipe ingredients out of stock. Always sellable unless 86.</span></label>' +
-      '<label class="row mt8"><input type="radio" name="mt" value="direct"' + (direct ? " checked" : "") + '> <span><b>Direct-sale</b> — resold as-is (drinks, packaged items). Linked 1:1 to a stock item; sellable only while that stock is above 0.</span></label>' +
-      '<label class="f mt">Stock item (direct-sale)<select class="in" id="msi"><option value="__new">➕ New stock item “' + esc(SS.itemLabel(m)) + '” (pcs)</option>' + ingOpts(m.stock_item_id || (all("recipe_lines", function (r) { return r.menu_item_id === m.id; })[0] || {}).ingredient_id) + "</select></label>",
-      '<button class="btn" data-act="close-modal">Cancel</button><button class="btn red" id="mok">Save</button>', "");
-    $("#mok", o).onclick = async function () {
-      var t = ($$("[name=mt]", o).filter(function (x) { return x.checked; })[0] || {}).value || "made", ch = [], sid = U.val("#msi", o);
-      if (t === "direct" && sid === "__new") { sid = "ing-" + m.id.replace(/^mi-/, "") + "-" + SS.uuid().slice(0, 4); ch.push({ table: "ingredients", row: { id: sid, name: SS.itemLabel(m), unit: "pcs", kind: "drink", cost: null, active: true, needs_review: false, sort: 90 } }); }
-      ch.push({ table: "menu_items", row: Object.assign({}, m, { item_type: t, stock_item_id: t === "direct" ? sid : m.stock_item_id || null }) });
-      ch.push(act("menu", SS.itemLabel(m) + " set to " + (t === "direct" ? "direct-sale (" + (U.ing(sid).name || sid) + ")" : "made (recipe)"), m.id, null));
-      await W(ch); U.closeModal(); U.toast("Saved.", "ok"); rerender();
-    };
+  ACT["mi-toggle"] = async function (el) {
+    if (!canEditMenu()) return U.toast("Only managers (and Admin, CEO, Accountant) edit products.", "err");
+    var m = get("menu_items", el.getAttribute("data-id")), on = m.active === false;
+    if (!on && !confirm("Switch off " + SS.itemLabel(m) + "? It leaves the POS at both branches (past sales keep it). You can switch it back on any time.")) return;
+    await W([{ table: "menu_items", row: Object.assign({}, m, { active: on }) }, act("menu", SS.itemLabel(m) + (on ? " switched back on" : " switched off (removed from the POS)"), m.id)]);
+    U.toast(SS.itemLabel(m) + (on ? " is back on the POS." : " is switched off."), "ok"); rerender();
   };
-  ACT["mi-toggle"] = async function (el) { var m = get("menu_items", el.getAttribute("data-id")); await W([{ table: "menu_items", row: Object.assign({}, m, { active: m.active === false }) }]); rerender(); };
-  ACT["rc-edit"] = function (el) {
-    var m = get("menu_items", el.getAttribute("data-id")), lines = all("recipe_lines", function (r) { return r.menu_item_id === m.id; }).map(function (r) { return Object.assign({}, r); }), removed = [];
-    var o = U.modal("Recipe — " + esc(SS.itemLabel(m)), '<p class="small muted">Quantity of each ingredient used for ONE portion sold.</p><div id="rl"></div><button class="btn sm mt8" id="radd">+ Ingredient</button>', '<button class="btn" data-act="close-modal">Cancel</button><button class="btn green" id="rok">Save &amp; mark reviewed</button>', "");
-    function draw() {
-      $("#rl", o).innerHTML = lines.map(function (l, i) { return '<div class="row mt8"><select class="in" data-i="' + i + '">' + ingOpts(l.ingredient_id) + '</select><input class="in" style="width:130px" type="number" step="any" data-q="' + i + '" value="' + l.qty + '"><span class="small muted" style="width:40px">' + esc(U.ing(l.ingredient_id).unit) + '</span><button class="btn sm" data-rm="' + i + '">✕</button></div>'; }).join("");
-      $$("[data-i]", o).forEach(function (e) { e.onchange = function () { var l = lines[+e.getAttribute("data-i")]; if (l.id && l.ingredient_id !== e.value) { removed.push(l); lines[+e.getAttribute("data-i")] = l = { ingredient_id: e.value, qty: l.qty }; } l.ingredient_id = e.value; draw(); }; });
-      $$("[data-q]", o).forEach(function (e) { e.oninput = function () { lines[+e.getAttribute("data-q")].qty = +e.value; }; });
-      $$("[data-rm]", o).forEach(function (e) { e.onclick = function () { var l = lines.splice(+e.getAttribute("data-rm"), 1)[0]; if (l.id) removed.push(l); draw(); }; });
+  ACT["mi-edit"] = function (el) {
+    if (!canEditMenu()) return U.toast("Only managers (and Admin, CEO, Accountant) edit products.", "err");
+    var id = el.getAttribute("data-id"), isNew = !id, cats = all("categories").sort(function (a, b) { return a.sort - b.sort; });
+    var m = isNew ? { id: "mi-" + SS.uuid().slice(0, 8), name: "", variant: "", description: "", category_id: vs("mnLastCat", (cats[0] || {}).id), price: null, active: true, item_type: "made", stock_item_id: null, photo: null,
+      sort: Math.max.apply(null, all("menu_items").map(function (x) { return +x.sort || 0; }).concat([0])) + 1, recipe_needs_review: false } : Object.assign({}, get("menu_items", id));
+    var orig = Object.assign({}, m), lines = isNew ? [] : all("recipe_lines", function (r) { return r.menu_item_id === m.id; }).map(function (r) { return Object.assign({}, r); }), removed = [], photo = m.photo || null;
+    var direct = m.item_type === "direct";
+    var o = U.modal(isNew ? "New menu item" : "Edit — " + esc(SS.itemLabel(m)),
+      '<div class="grid2"><label class="f">Name<input class="in" id="mn" maxlength="80" value="' + esc(m.name) + '"></label><label class="f">Size / variant (optional)<input class="in" id="mv" maxlength="40" value="' + esc(m.variant || "") + '" placeholder="e.g. Half, 50cl"></label>' +
+      '<label class="f">Category<select class="in" id="mc">' + catOpts(m.category_id) + '<option value="__new">➕ New category…</option></select><input class="in mt8" id="mcn" maxlength="40" placeholder="New category name" style="display:none"></label>' +
+      '<label class="f">Price (₦) — both branches<input class="in" id="mp" type="number" min="0" step="50" inputmode="numeric" value="' + (m.price == null ? "" : +m.price) + '" placeholder="empty = Price needed" style="font-weight:800"></label></div>' +
+      '<label class="f mt">Description (shown on the POS tile)<input class="in" id="md" maxlength="300" value="' + esc(m.description || "") + '"></label>' +
+      '<div class="row mt" style="gap:14px;align-items:center"><div id="mph" style="width:96px;height:72px;flex:none"></div><div class="grow"><div class="small"><b>Photo</b></div><input type="file" accept="image/*" id="mpf" class="small"><div class="tiny muted">Resized on this device; works offline.</div></div><button class="btn sm" id="mpr" type="button">Remove photo</button></div>' +
+      '<div class="mt"><div class="small"><b>How it is sold</b></div><label class="row mt8"><input type="radio" name="mt" value="made"' + (direct ? "" : " checked") + '> <span><b>Made</b> — cooked/assembled here; each sale takes its recipe out of stock.</span></label>' +
+      '<label class="row mt8"><input type="radio" name="mt" value="direct"' + (direct ? " checked" : "") + '> <span><b>Direct-sale</b> — resold as-is (drinks, packaged items); 1 stock item per sale, sellable while in stock.</span></label></div>' +
+      '<div id="mdirect" class="mt"><div class="grid2"><label class="f">Stock item<select class="in" id="msi"><option value="__new">➕ New stock item (same name)</option>' + ingOpts(m.stock_item_id) + '</select></label><label class="f" id="msuw">Unit of the new stock item<select class="in" id="msu">' + unitOpts("pcs") + "</select></label></div></div>" +
+      '<div id="mmade" class="mt"><div class="small"><b>Recipe</b> — stock used for ONE portion. Saving marks it reviewed.</div><div id="rl"></div><button class="btn sm mt8" id="radd" type="button">+ Recipe line</button></div>' +
+      '<label class="row small mt"><input type="checkbox" id="ma"' + (m.active !== false ? " checked" : "") + "> On sale (shown on the POS at both branches)</label>",
+      '<button class="btn" data-act="close-modal">Cancel</button><button class="btn red" id="mok">' + (isNew ? "Add item" : "Save changes") + "</button>", "wide");
+    function drawPhoto() { $("#mph", o).innerHTML = photo ? '<img src="' + esc(photoSrc(photo)) + '" style="width:96px;height:72px;object-fit:cover;border-radius:10px">' : '<span class="thumb e" style="width:96px;height:72px">🍢</span>'; $("#mpr", o).style.display = photo ? "" : "none"; }
+    function typeNow() { return ($$("[name=mt]", o).filter(function (x) { return x.checked; })[0] || {}).value || "made"; }
+    function drawType() { var d = typeNow() === "direct"; $("#mdirect", o).style.display = d ? "" : "none"; $("#mmade", o).style.display = d ? "none" : ""; $("#msuw", o).style.display = U.val("#msi", o) === "__new" ? "" : "none"; }
+    function drawLines() {
+      $("#rl", o).innerHTML = lines.map(function (l, i) {
+        return '<div class="row mt8" data-line="' + i + '"><select class="in" data-i="' + i + '" style="flex:1">' + (l.ingredient_id ? "" : '<option value="">Pick a stock item…</option>') + ingOpts(l.ingredient_id) + '<option value="__new"' + (l.ingredient_id === "__new" ? " selected" : "") + '>➕ New stock item…</option></select>' +
+          (l.ingredient_id === "__new" ? '<input class="in" style="width:170px" data-nn="' + i + '" placeholder="Stock item name" value="' + esc(l.new_name || "") + '"><select class="in" style="width:90px" data-nu="' + i + '">' + unitOpts(l.new_unit || "kg") + "</select>" : "") +
+          '<input class="in" style="width:110px" type="number" step="any" min="0" data-q="' + i + '" value="' + (l.qty || "") + '" placeholder="qty"><span class="small muted" style="width:44px">' + esc(l.ingredient_id === "__new" ? (l.new_unit || "kg") : U.ing(l.ingredient_id).unit || "") + '</span><button class="btn sm" type="button" data-rm="' + i + '">✕</button></div>'; }).join("") || '<div class="small muted mt8">No recipe lines yet.</div>';
+      $$("[data-i]", o).forEach(function (e) { e.onchange = function () { var k = +e.getAttribute("data-i"), l = lines[k]; if (l.id && l.ingredient_id !== e.value) { removed.push(l); lines[k] = l = { ingredient_id: e.value, qty: l.qty }; } l.ingredient_id = e.value; drawLines(); }; });
+      $$("[data-q]", o).forEach(function (e) { e.oninput = function () { lines[+e.getAttribute("data-q")].qty = e.value === "" ? null : +e.value; }; });
+      $$("[data-nn]", o).forEach(function (e) { e.oninput = function () { lines[+e.getAttribute("data-nn")].new_name = e.value; }; });
+      $$("[data-nu]", o).forEach(function (e) { e.onchange = function () { lines[+e.getAttribute("data-nu")].new_unit = e.value; drawLines(); }; });
+      $$("[data-rm]", o).forEach(function (e) { e.onclick = function () { var l = lines.splice(+e.getAttribute("data-rm"), 1)[0]; if (l.id) removed.push(l); drawLines(); }; });
     }
-    draw(); $("#radd", o).onclick = function () { lines.push({ ingredient_id: "ing-beef", qty: 0 }); draw(); };
-    $("#rok", o).onclick = async function () {
-      var ch = removed.map(function (l) { return { table: "recipe_lines", row: Object.assign({}, l, { deleted: true }) }; });
-      lines.forEach(function (l) { ch.push({ table: "recipe_lines", row: Object.assign({}, l, { id: l.id || "rl-" + m.id.replace(/^mi-/, "") + "--" + l.ingredient_id.replace(/^ing-/, "") + "-" + SS.uuid().slice(0, 4), menu_item_id: m.id, qty: +l.qty || 0, needs_review: false, deleted: false }) }); });
-      ch.push({ table: "menu_items", row: Object.assign({}, m, { recipe_needs_review: false }) }); ch.push(act("recipe", "Recipe reviewed: " + SS.itemLabel(m), m.id, null));
-      await W(ch); U.closeModal(); U.toast("Recipe saved.", "ok"); rerender();
+    drawPhoto(); drawLines(); drawType();
+    $$("[name=mt]", o).forEach(function (r) { r.onchange = drawType; }); $("#msi", o).onchange = drawType;
+    $("#mc", o).onchange = function () { $("#mcn", o).style.display = U.val("#mc", o) === "__new" ? "" : "none"; };
+    $("#radd", o).onclick = function () { lines.push({ ingredient_id: "", qty: null }); drawLines(); };
+    $("#mpr", o).onclick = function () { photo = null; $("#mpf", o).value = ""; drawPhoto(); };
+    $("#mpf", o).onchange = async function () {
+      var f = this.files && this.files[0]; if (!f) return;
+      try { photo = await squarePhoto(f); drawPhoto(); } catch (e) { U.toast(e.message || "Could not read that photo.", "err"); }
+    };
+    if (direct && !m.stock_item_id) $("#msi", o).value = "__new";
+    if (!direct && m.stock_item_id) $("#msi", o).value = m.stock_item_id;
+    $("#mok", o).onclick = async function () {
+      var name = U.val("#mn", o).trim(), variant = U.val("#mv", o).trim(), cid = U.val("#mc", o), price = U.num("#mp", o), t = typeNow(), ch = [], newIngs = {};
+      if (!name) return U.toast("Give the item a name.", "err");
+      if (price != null && !(price > 0)) return U.toast("Price must be above ₦0 (or leave it empty for “Price needed”).", "err");
+      if (price != null && price > 10000000) return U.toast("That price looks wrong.", "err");
+      if (cid === "__new") {
+        var cn = U.val("#mcn", o).trim(); if (!cn) return U.toast("Name the new category.", "err");
+        var ex = all("categories", function (c) { return c.name.toLowerCase() === cn.toLowerCase(); })[0];
+        if (ex) cid = ex.id; else {
+          cid = "cat-" + slug(cn) + "-" + SS.uuid().slice(0, 4);
+          ch.push({ table: "categories", row: { id: cid, name: cn, colour: U.PALETTE[all("categories").length % U.PALETTE.length], sort: Math.max.apply(null, all("categories").map(function (c) { return +c.sort || 0; }).concat([0])) + 1 } });
+        }
+      }
+      var label = name + (variant ? " (" + variant + ")" : ""), sid = m.stock_item_id || null;
+      if (t === "direct") {
+        sid = U.val("#msi", o);
+        if (sid === "__new") { sid = "ing-" + slug(name + " " + variant) + "-" + SS.uuid().slice(0, 4); ch.push({ table: "ingredients", row: { id: sid, name: label, unit: U.val("#msu", o), kind: "direct-sale", cost: null, active: true, needs_review: false, sort: 90 } }); }
+        else if (!sid) return U.toast("Pick the stock item it is sold from.", "err");
+      } else {
+        var seen = {};
+        for (var i = 0; i < lines.length; i++) {
+          var l = lines[i];
+          if (!l.ingredient_id) return U.toast("Pick a stock item on every recipe line (or remove the empty line).", "err");
+          if (!(+l.qty > 0)) return U.toast("Every recipe line needs a quantity above 0.", "err");
+          if (l.ingredient_id === "__new") {
+            var nn = (l.new_name || "").trim(); if (!nn) return U.toast("Name the new stock item on the recipe line.", "err");
+            var exi = all("ingredients", function (x) { return x.name.toLowerCase() === nn.toLowerCase(); })[0];
+            if (exi) l.ingredient_id = exi.id; else {
+              var nid = newIngs[nn.toLowerCase()] || ("ing-" + slug(nn) + "-" + SS.uuid().slice(0, 4));
+              if (!newIngs[nn.toLowerCase()]) { newIngs[nn.toLowerCase()] = nid; ch.push({ table: "ingredients", row: { id: nid, name: nn, unit: l.new_unit || "kg", kind: "other", cost: null, active: true, needs_review: false, sort: 95 } }); }
+              l.ingredient_id = nid;
+            }
+          }
+          if (seen[l.ingredient_id]) return U.toast("Each stock item appears once in a recipe.", "err");
+          seen[l.ingredient_id] = 1;
+        }
+      }
+      var row = Object.assign({}, m, { name: name, variant: variant, description: U.val("#md", o).trim(), category_id: cid, price: price, item_type: t, stock_item_id: t === "direct" ? sid : (m.stock_item_id || null),
+        photo: photo, active: $("#ma", o).checked, recipe_needs_review: t === "made" ? false : !!m.recipe_needs_review, deleted: false });
+      ch.push({ table: "menu_items", row: row });
+      if (t === "made") {
+        removed.forEach(function (l) { ch.push({ table: "recipe_lines", row: Object.assign({}, l, { deleted: true }) }); });
+        lines.forEach(function (l) { ch.push({ table: "recipe_lines", row: { id: l.id || "rl-" + m.id.replace(/^mi-/, "") + "--" + l.ingredient_id.replace(/^ing-/, "") + "-" + SS.uuid().slice(0, 4), menu_item_id: m.id, ingredient_id: l.ingredient_id, qty: +l.qty, needs_review: false, deleted: false } }); });
+      }
+      var what = isNew ? "New menu item " + label + (price != null ? " at " + N(price) : "") : (+orig.price || null) !== (price || null) ? label + " price " + (orig.price == null ? "set to " : N(orig.price) + " → ") + (price == null ? "cleared" : N(price)) : label + " edited";
+      ch.push(act(isNew ? "menu" : (+orig.price || null) !== (price || null) ? "price" : "menu", what, m.id));
+      S.viewState.mnLastCat = cid;
+      await W(ch); U.closeModal(); U.toast(isNew ? label + " added." : "Saved.", "ok"); rerender();
     };
   };
+  // square, small JPEG for a menu tile (≈ 400×400, < 120 KB) — the photo syncs to every till
+  function squarePhoto(file) {
+    return new Promise(function (res, rej) {
+      var rd = new FileReader();
+      rd.onload = function () {
+        var im = new Image();
+        im.onload = function () {
+          var s = Math.min(im.width, im.height), cv = document.createElement("canvas"); cv.width = cv.height = Math.min(400, s);
+          cv.getContext("2d").drawImage(im, (im.width - s) / 2, (im.height - s) / 2, s, s, 0, 0, cv.width, cv.height);
+          var q = 0.8, out = cv.toDataURL("image/jpeg", q); while (out.length > 160000 && q > 0.3) { q -= 0.1; out = cv.toDataURL("image/jpeg", q); }
+          res(out);
+        };
+        im.onerror = function () { rej(new Error("That file is not a photo.")); }; im.src = rd.result;
+      };
+      rd.onerror = function () { rej(rd.error); }; rd.readAsDataURL(file);
+    });
+  }
   ACT["ing-edit"] = function (el) {
-    var id = el.getAttribute("data-id"), i = id ? get("ingredients", id) : { id: "ing-" + SS.uuid().slice(0, 8), name: "", unit: "kg", kind: "other", cost: null, active: true, sort: 99 };
-    var o = U.modal(id ? "Edit ingredient" : "New ingredient", '<div class="grid2"><label class="f">Name<input class="in" id="in" value="' + esc(i.name) + '"></label><label class="f">Unit<select class="in" id="iu">' + ["kg", "g", "L", "pcs", "bag", "crate", "bottle", "pack"].map(function (u) { return "<option" + (u === i.unit ? " selected" : "") + ">" + u + "</option>"; }).join("") +
-      '</select></label><label class="f">Kind<input class="in" id="ik" value="' + esc(i.kind || "") + '"></label><label class="f">Manual cost per unit (₦)<input class="in" id="ic" type="number" step="any" value="' + (i.cost == null ? "" : i.cost) + '"></label></div><label class="row small mt"><input type="checkbox" id="ia"' + (i.active !== false ? " checked" : "") + "> Active</label>",
+    if (!canEditMenu()) return U.toast("Only managers (and Admin, CEO, Accountant) edit stock items.", "err");
+    var id = el.getAttribute("data-id"), i = id ? Object.assign({}, get("ingredients", id)) : { id: "ing-" + SS.uuid().slice(0, 8), name: "", unit: "kg", kind: "other", cost: null, active: true, sort: 99, needs_review: false };
+    var ub = id ? usedBy(id) : [];
+    var o = U.modal(id ? "Edit stock item" : "New stock item", '<div class="grid2"><label class="f">Name<input class="in" id="in" maxlength="80" value="' + esc(i.name) + '"></label><label class="f">Unit<select class="in" id="iu">' + unitOpts(i.unit) +
+      '</select></label><label class="f">Kind<input class="in" id="ik" maxlength="30" value="' + esc(i.kind || "") + '" placeholder="meat, produce, drink…"></label><label class="f">Manual cost per unit (₦)<input class="in" id="ic" type="number" min="0" step="any" value="' + (i.cost == null ? "" : i.cost) + '"></label></div>' +
+      '<label class="row small mt"><input type="checkbox" id="ia"' + (i.active !== false ? " checked" : "") + "> Active (switch off instead of deleting — past stock moves keep it)</label>" +
+      (ub.length ? '<div class="small muted mt">Used by: ' + esc(ub.map(SS.itemLabel).join(", ")) + "</div>" : ""),
       '<button class="btn" data-act="close-modal">Cancel</button><button class="btn red" id="iok">Save</button>', "");
-    $("#iok", o).onclick = async function () { var n = U.val("#in", o).trim(); if (!n) return U.toast("Name?", "err"); await W([{ table: "ingredients", row: Object.assign({}, i, { name: n, unit: U.val("#iu", o), kind: U.val("#ik", o), cost: U.num("#ic", o), active: $("#ia", o).checked, needs_review: false }) }]); U.closeModal(); rerender(); };
+    $("#iok", o).onclick = async function () {
+      var n = U.val("#in", o).trim(), c = U.num("#ic", o), on = $("#ia", o).checked; if (!n) return U.toast("Give the stock item a name.", "err");
+      if (c != null && c < 0) return U.toast("Cost cannot be negative.", "err");
+      if (!on && i.active !== false) { var d = all("menu_items", function (m) { return m.active !== false && m.item_type === "direct" && m.stock_item_id === i.id; }); if (d.length) return U.toast("Switch off " + d.map(SS.itemLabel).join(", ") + " first: it is sold straight from this stock item.", "err"); }
+      await W([{ table: "ingredients", row: Object.assign({}, i, { name: n, unit: U.val("#iu", o), kind: U.val("#ik", o).trim(), cost: c, active: on, needs_review: false, deleted: false }) }, act("menu", (id ? "Stock item edited: " : "New stock item: ") + n, i.id)]);
+      U.closeModal(); U.toast("Saved.", "ok"); rerender();
+    };
   };
 
   /* ======================= STAFF ======================= */

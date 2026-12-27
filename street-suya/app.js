@@ -92,7 +92,7 @@
     closeModal: closeModal, val: val, num: num, write: write, act: act, nextNumber: nextNumber, hashPin: hashPin, branchesVisible: branchesVisible,
     staffOfBranch: staffOfBranch, managersOf: managersOf, ROLE_LABEL: ROLE_LABEL, isFull: isFull, F: F, allBranches: allBranches, allowedBranches: allowedBranches, worksAt: worksAt, limits: limits, VIEWS: VIEWS, PALETTE: PALETTE, askManager: askManager, render: render,
     printHtml: printHtml, receiptHtml: receiptHtml, go: go, store: function () { return store; },
-    myAlerts: myAlerts, unreadCount: unreadCount, alertRows: alertRows, markRead: markRead, drawBell: drawBell, itemsMap: itemsMap, branchOnHand: branchOnHand, is86: is86 };
+    myAlerts: myAlerts, unreadCount: unreadCount, alertRows: alertRows, markRead: markRead, drawBell: drawBell, itemsMap: itemsMap, branchOnHand: branchOnHand, is86: is86, photoSrc: photoSrc };
 
   /* ================= boot ================= */
   async function boot() {
@@ -406,7 +406,7 @@
         var ss = SS.sellState(m, { onHand: oh, unavailable: is86(m.id), inCart: 0 }), left = ss.stock == null ? null : SS.round(ss.stock - (inCart[m.id] || 0), 4);
         var ok = ss.ok, canAdd = ok && (left == null || left > 0);
         return '<button class="tile' + (isLight(cat.colour) ? " light" : "") + (ok ? "" : " off") + (canAdd ? "" : " full") + '" style="--c:' + cat.colour + '" data-act="pos-add" data-id="' + m.id + '"' + (ok ? "" : " disabled") + ">" +
-          '<div class="ph">' + (m.photo ? '<img src="img/' + esc(m.photo) + '" alt="" loading="lazy">' : '<span class="emo">' + emojiFor(m, cat) + "</span>") +
+          '<div class="ph">' + (m.photo ? '<img src="' + esc(photoSrc(m.photo)) + '" alt="" loading="lazy">' : '<span class="emo">' + emojiFor(m, cat) + "</span>") +
           (inCart[m.id] ? '<span class="q">' + inCart[m.id] + "</span>" : "") + (m.variant ? '<span class="var">' + esc(m.variant) + "</span>" : "") +
           (ss.reason === "86" ? '<span class="soldout">86 · unavailable</span>' : ss.reason === "out" ? '<span class="soldout">Out of stock</span>' : "") +
           (ss.stock != null && ss.ok ? '<span class="stk' + (left <= 3 ? " low" : "") + '">' + SS.qtyFmt(Math.max(0, left)) + " left</span>" : "") + "</div>" +
@@ -416,6 +416,7 @@
       }).join(""); })(branchOnHand()) + '</section><aside class="cart" id="cart"></aside></div>';
     renderCart();
   }
+  function photoSrc(p) { return !p ? "" : /^data:image\//.test(p) ? p : "img/" + p; }
   function emojiFor(m, cat) {
     var n = (m.name || "").toLowerCase();
     if (/tea/.test(n)) return "🍵"; if (/yogurt/.test(n)) return "🥛"; if (/cheese/.test(n)) return "🧀"; if (/sausage/.test(n)) return "🌭";
