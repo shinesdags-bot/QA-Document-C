@@ -142,9 +142,11 @@
 
   /* ================= sign-in ================= */
   function gate(inner) {
-    document.getElementById("app").innerHTML = '<div class="gate"><div class="gate-card"><div class="gate-side"><img src="logo.png" alt="Street Suya logo">' +
-      '<h1>Street Suya<br><span class="y">Retail &amp; POS</span></h1><div>Utako · Garki</div><div class="small" style="opacity:.85">Works offline. Sales, stock and receipts keep going without internet and sync when you are back online.</div>' +
-      '<div style="margin-top:auto" class="small">By Meats \'R\' Us — we\'ve got meat.</div></div><div class="gate-main">' + inner + "</div></div></div>";
+    /* v1.3: full-bleed night-grill hero behind the sign-in / PIN screens (img/vibe/hero-grill.webp, precached by sw.js) */
+    document.getElementById("app").innerHTML = '<div class="gate hero-gate"><div class="gate-card"><div class="gate-side"><div class="gs-top"><img src="logo.png" alt="Street Suya logo">' +
+      '<div class="gs-kicker">Abuja · Utako · Garki</div><h1>Street Suya<br><span class="y">Grilled to fire.</span></h1><div class="gs-tag">Street Suya · Grilled to fire</div></div>' +
+      '<div class="gs-bottom"><div class="gs-pill">🔥 Retail &amp; POS</div><div class="small">Works offline. Sales, stock and receipts keep going without internet and sync when you are back online.</div>' +
+      '<div class="tiny gs-by">By Meats \'R\' Us — we\'ve got meat.</div></div></div><div class="gate-main">' + inner + "</div></div></div>";
   }
   function signInScreen(mode) {
     mode = mode || "in";
@@ -430,7 +432,7 @@
     var t = SS.cartTotals(S.cart, S.discount);
     var head = '<div class="cart-h"><b>Order</b><span class="small">' + (sh ? "Till " + esc(sh.till) + " · shift since " + fmtTime(sh.opened_at) : "No shift open") + "</span></div>";
     if (!sh) {
-      el.innerHTML = head + '<div class="cart-lines"><div class="empty-cart"><div class="big">💰</div><h3>Open the till</h3><p>Count the cash float in the drawer to start selling.</p>' +
+      el.innerHTML = head + '<div class="cart-lines"><div class="empty-cart"><div class="ec-art ec-grill" aria-hidden="true"></div><h3>Open the till</h3><p>Count the cash float in the drawer to start selling.</p>' +
         '<label class="f" style="text-align:left">Opening float (₦)<input class="in" id="float" type="number" min="0" step="50" value="0" inputmode="numeric"></label>' +
         '<button class="btn red lg mt" style="width:100%" data-act="shift-open">Open shift</button></div></div>';
       return;
@@ -443,7 +445,7 @@
       return '<div class="cl"><div><div class="nm">' + esc(l.name) + (l.variant ? ' <span class="muted">(' + esc(l.variant) + ")</span>" : "") + '</div><div class="small muted">' + N(l.price) + " each</div></div>" +
         '<div class="pr">' + N(l.price * l.qty) + '</div><div class="qty"><button data-act="cart-dec" data-i="' + i + '">−</button><span>' + l.qty + '</span><button data-act="cart-inc" data-i="' + i + '">+</button></div>' +
         '<div class="right"><button class="btn sm ghost" data-act="cart-del" data-i="' + i + '">Remove</button></div></div>';
-    }).join("") : '<div class="empty-cart"><div class="big">🍢</div>Tap items to add them to the order.</div>') + "</div>" +
+    }).join("") : '<div class="empty-cart"><div class="ec-art" aria-hidden="true"></div><b>Fresh off the grill</b><br>Tap items to add them to the order.</div>') + "</div>" +
       '<div class="cart-f"><div class="sumrow"><span>Subtotal</span><b>' + N(t.subtotal) + "</b></div>" +
       (t.discount ? '<div class="sumrow" style="color:var(--red-d)"><span>Discount' + (S.discount.reason ? " · " + esc(S.discount.reason) : "") + '</span><b>−' + N(t.discount) + "</b></div>" : "") +
       '<div class="sumrow total"><span>Total</span><span>' + N(t.total) + "</span></div>" +

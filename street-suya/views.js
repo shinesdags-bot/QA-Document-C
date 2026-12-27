@@ -20,6 +20,15 @@
     return '<div class="tabs">' + list.map(function (t) { return '<button class="' + (t[0] === cur ? "on" : "") + '" data-act="tab" data-k="' + key + '" data-v="' + t[0] + '">' + t[1] + "</button>"; }).join("") + "</div>";
   }
   ACT.tab = function (el) { S.viewState[el.getAttribute("data-k")] = el.getAttribute("data-v"); rerender(); };
+  /* v1.3: photo hero banner (Desk + CEO) and branded empty states. Images in img/vibe/ are precached by sw.js. */
+  function greeting() { var h = (new Date().getUTCHours() + 1) % 24; return h < 12 ? "Good morning" : h < 17 ? "Good afternoon" : "Good evening"; }
+  function heroBanner(o) {
+    var who = S.actor ? String(S.actor.full_name || S.actor.email || "").split(/[ @]/)[0] : "";
+    return '<section class="hero-banner" style="--img:url(img/vibe/' + o.img + ')' + (o.pos ? ";--pos:" + o.pos : "") + '"><div class="hb-text"><div class="hb-kicker">' + o.kicker + "</div>" +
+      "<h2>" + esc(greeting()) + (who ? ", " + esc(who) : "") + '</h2><div class="hb-sub">' + o.sub + "</div>" + (o.right ? '<div class="hb-actions">' + o.right + "</div>" : "") + "</div>" +
+      '<div class="hb-stats">' + o.stats.map(function (x) { return '<div class="hb-stat"><span>' + x[0] + "</span><b>" + x[1] + "</b>" + (x[2] ? "<small>" + x[2] + "</small>" : "") + "</div>"; }).join("") + "</div></section>";
+  }
+  function emptyBrand(text, img) { return '<div class="empty-brand"><span class="eb-img" style="background-image:url(img/vibe/' + (img || "suya-paper.webp") + ')" aria-hidden="true"></span><div>' + text + "</div></div>"; }
   function kpi(label, value, sub, colour) { return '<div class="kpi" style="--c:' + (colour || "var(--red)") + '"><div class="l">' + label + '</div><div class="v">' + value + "</div>" + (sub ? '<div class="s">' + sub + "</div>" : "") + "</div>"; }
   function bars(items, opts) {
     opts = opts || {}; var max = Math.max.apply(null, items.map(function (x) { return x.v; }).concat([1]));
@@ -81,15 +90,16 @@
     var onDuty = {}; shifts.forEach(function (s) { onDuty[s.opened_by] = s; });
     all("activity", function (a) { return a.branch_id === b && a.kind === "unlock" && a.at && SS.lagosDay(a.at) === d; }).forEach(function (a) { if (!onDuty[a.actor]) onDuty[a.actor] = onDuty[a.actor] || { lastSeen: a.at }; });
 
-    main.innerHTML = pageH("Manager's Desk — " + esc(bname(b)), "Today " + U.fmtDate(d) + " · everything that needs a decision, in one place") +
+    main.innerHTML = heroBanner({ img: "stall-lights.webp", pos: "center 12%", kicker: "Manager's Desk · " + esc(bname(b)), sub: "Today " + U.fmtDate(d) + " · everything that needs a decision, in one place",
+        stats: [["Sales today", N(sum.revenue), sum.count + " order" + (sum.count === 1 ? "" : "s")], ["Tills open", shifts.length, shifts.length ? shifts.map(function (s) { return "Till " + esc(s.till); }).join(", ") : "none yet"], ["To do", todo.length, todo.length ? "waiting on you" : "all clear"]] }) +
       '<div class="grid4">' + kpi("Sales today", N(sum.revenue), sum.count + " orders", "var(--red)") + kpi("Open shifts", shifts.length, shifts.map(function (s) { return "Till " + esc(s.till); }).join(", ") || "none", "var(--yellow)") +
       kpi("Low stock", low.length, low.length ? esc(low.slice(0, 3).map(function (x) { return x.ingredient.name; }).join(", ")) : "all fine", "#7C3AED") + kpi("Expenses today", N(sum.expenses), exps.length + " entries", "#0EA5E9") + "</div>" +
       '<div class="mt">' + poApprovalCard(b) + "</div>" +
-      '<div class="grid2 mt"><div class="card"><h3>📝 To do <span class="chip ' + (todo.length ? "red" : "green") + '" style="margin-left:auto">' + todo.length + "</span></h3>" + (todo.length ? '<ul class="list-plain">' + todo.join("") + "</ul>" : '<p class="muted">Nothing waiting. 🎉</p>') + "</div>" +
+      '<div class="grid2 mt"><div class="card"><h3>📝 To do <span class="chip ' + (todo.length ? "red" : "green") + '" style="margin-left:auto">' + todo.length + "</span></h3>" + (todo.length ? '<ul class="list-plain">' + todo.join("") + "</ul>" : emptyBrand("<b>Nothing waiting.</b><br>The grill is hot and the desk is clear. 🎉", "suya-paper.webp")) + "</div>" +
       '<div class="col"><div class="card"><h3>👥 Staff on duty</h3>' + (Object.keys(onDuty).length ? '<ul class="list-plain">' + Object.keys(onDuty).map(function (id) {
         var m = get("members", id) || {}, s = onDuty[id];
         return '<li><div class="avatar" style="background:' + U.colourFor(m) + '">' + esc(U.initials(m.full_name || m.email)) + '</div><span class="grow"><b>' + esc(m.full_name || "Staff") + '</b> <span class="small muted">' + esc(U.ROLE_LABEL[m.role] || "") + "</span></span>" +
-          (s.till ? '<span class="chip green">Till ' + esc(s.till) + " since " + U.fmtTime(s.opened_at) + "</span>" : '<span class="small muted">seen ' + U.fmtTime(s.lastSeen) + "</span>") + "</li>"; }).join("") + "</ul>" : '<p class="muted">No one has opened a shift yet today.</p>') + "</div>" +
+          (s.till ? '<span class="chip green">Till ' + esc(s.till) + " since " + U.fmtTime(s.opened_at) + "</span>" : '<span class="small muted">seen ' + U.fmtTime(s.lastSeen) + "</span>") + "</li>"; }).join("") + "</ul>" : emptyBrand("<b>No one on the till yet today.</b><br>Staff appear here when they open a shift or unlock a till.", "stall-lights.webp")) + "</div>" +
       '<div class="card"><h3>📉 Low stock</h3>' + (low.length ? '<table class="t"><tr><th>Ingredient</th><th class="num">On hand</th><th class="num">Reorder at</th><th></th></tr>' + low.map(function (x) {
         return "<tr><td>" + esc(x.ingredient.name) + '</td><td class="num">' + SS.qtyFmt(x.qty, x.ingredient.unit) + '</td><td class="num">' + SS.qtyFmt(x.level, x.ingredient.unit) + "</td><td>" + chipStatus(x.status === "negative" ? "rejected" : x.status === "out" ? "void" : "pending").replace(/>[^<]*</, ">" + x.status + "<") + "</td></tr>"; }).join("") + "</table>" : '<p class="muted">Nothing below its reorder level. Set reorder levels in Inventory.</p>') + "</div></div></div>" +
       '<div class="grid2 mt"><div class="card"><h3>💸 Expenses today' + (is("manager") ? '<button class="btn sm red" style="margin-left:auto" data-act="exp-add">+ Expense</button>' : "") + "</h3>" + expTable(exps) + "</div>" +
@@ -445,7 +455,7 @@
       '<div class="card" style="padding:0">' + (list.length ? '<ul class="alert-list">' + list.slice(0, 200).map(function (a) {
         var p = a.ref_table === "purchase_orders" ? get("purchase_orders", a.ref_id) : null;
         return '<li class="' + (a.read_at ? "" : "unread") + '" data-act="al-open" data-id="' + esc(a.id) + '">' + (a.read_at ? '<span style="width:10px"></span>' : '<span class="dot"></span>') + '<span class="ico">' + (/rejected|failed|SHORT|cancelled/.test(a.title) ? "⛔" : /approved|in stock/.test(a.title) ? "✅" : /QA/.test(a.title) ? "🧪" : "🧾") + '</span><span class="grow"><div class="ttl">' + esc(a.title) + '</div><div class="small muted">' + esc(a.body) + "</div></span>" +
-          '<span class="small muted nowrap">' + (a.branch_id ? esc(bname(a.branch_id)) + " · " : "") + U.fmtDT(a.at) + "<br>" + (p ? poChip(p.status) : "") + "</span></li>"; }).join("") + "</ul>" : '<p class="muted" style="padding:18px">No alerts yet.</p>') + "</div>";
+          '<span class="small muted nowrap">' + (a.branch_id ? esc(bname(a.branch_id)) + " · " : "") + U.fmtDT(a.at) + "<br>" + (p ? poChip(p.status) : "") + "</span></li>"; }).join("") + "</ul>" : '<div style="padding:18px">' + emptyBrand("<b>No alerts yet.</b><br>Purchase lists and approvals that need you will land here, even offline.", "hero-grill.webp") + "</div>") + "</div>";
   }
   ACT["al-open"] = async function (el) { var a = get("alerts", el.getAttribute("data-id")); if (!a) return; await U.markRead([a.id]); if (a.ref_table === "purchase_orders") poOpen(a.ref_id); rerender(); };
   ACT["al-read-all"] = async function () { await U.markRead(U.myAlerts().filter(function (a) { return !a.read_at; }).map(function (a) { return a.id; })); rerender(); };
@@ -679,8 +689,10 @@
     all("purchase_orders", function (p) { return p.shortfall && p.stocked_at && p.stocked_at > SS.addDays(t, -7); }).forEach(function (p) { alerts.push(["red", "🧾", "Purchase " + p.number + " (" + bname(p.branch_id) + ") arrived short"]); });
     all("purchase_orders", function (p) { return p.status === "qa_failed" && p.qa_at && p.qa_at > SS.addDays(t, -7); }).forEach(function (p) { alerts.push(["red", "🧪", "Purchase " + p.number + " (" + bname(p.branch_id) + ") failed QA"]); });
     var st0 = st().status();
-    main.innerHTML = pageH("CEO dashboard", "Both branches side by side · today " + U.fmtDate(t) + " · " + (st0.online ? "live (synced " + (st0.lastSync ? U.fmtTime(st0.lastSync) : "—") + ")" : "offline: showing what this device last synced"),
-      '<button class="btn" data-act="go" data-v="finance">Finance →</button>') +
+    var tdAll = cols.reduce(function (a, x) { return { r: a.r + x.td.revenue, n: a.n + x.td.count }; }, { r: 0, n: 0 });
+    main.innerHTML = heroBanner({ img: "hero-grill.webp", pos: "center 62%", kicker: "CEO dashboard · Street Suya", sub: "Both branches side by side · today " + U.fmtDate(t) + " · " + (st0.online ? "live (synced " + (st0.lastSync ? U.fmtTime(st0.lastSync) : "—") + ")" : "offline: showing what this device last synced") + ' · this till: <b>' + esc(bname(S.branch)) + "</b>",
+        right: '<button class="btn yellow" data-act="go" data-v="finance">Finance →</button>',
+        stats: cols.map(function (x) { return [esc(x.b.name) + " today", N(x.td.revenue), x.td.count + " order" + (x.td.count === 1 ? "" : "s")]; }).concat([["Both branches", N(tdAll.r), tdAll.n + " order" + (tdAll.n === 1 ? "" : "s")]]) }) +
       '<div class="grid2">' + cols.map(function (x) {
         return '<div class="card branch-col" style="border-top:6px solid ' + x.col + '"><h3>📍 ' + esc(x.b.name) + (x.b.is_central ? ' <span class="chip black">central store</span>' : "") + '<span class="chip ' + (x.shiftsOpen ? "green" : "") + '">' + (x.shiftsOpen ? x.shiftsOpen + " till(s) open" : "closed") + "</span></h3>" +
           '<div class="grid3">' + kpi("Today", N(x.td.revenue), x.td.count + " orders", x.col) + kpi("This month", N(x.mo.revenue), x.mo.count + " orders", x.col) + kpi("Gross profit (month)", N(x.mo.gross), "COGS " + N(x.mo.cogs) + (x.mo.legacy ? " · " + x.mo.legacy + " imported sales have no cost data" : ""), "var(--green)") +
@@ -696,8 +708,8 @@
         return '<div class="b"><div class="duo">' + hourly.map(function (o, k) { return '<i title="' + esc(cols[k].b.name + " " + h + ":00 " + N(o[h] || 0)) + '" style="height:' + Math.max(1, 100 * (o[h] || 0) / mx) + "%;background:" + cols[k].col + ';border-radius:4px 4px 0 0"></i>'; }).join("") + "</div></div>"; }).join("") +
         '</div><div class="bars-x">' + hours.map(function (h) { return "<span>" + h + "</span>"; }).join("") + '</div><div class="legend">' + cols.map(function (x) { return '<span><i style="background:' + x.col + '"></i>' + esc(x.b.name) + "</span>"; }).join("") + "</div></div></div>" +
       '<div class="grid2 mt"><div class="card"><h3>🏆 Top items — last 30 days</h3><table class="t"><tr><th>#</th><th>Item</th><th class="num">Qty</th><th class="num">Revenue</th></tr>' + both.topItems.slice(0, 10).map(function (it, i) {
-        return "<tr><td>" + (i + 1) + "</td><td>" + esc(it.name) + '</td><td class="num">' + it.qty + '</td><td class="num"><b>' + N(it.revenue) + "</b></td></tr>"; }).join("") + (both.topItems.length ? "" : '<tr><td colspan="4" class="muted">No sales yet.</td></tr>') + "</table></div>" +
-      '<div class="card"><h3>🔔 Alerts <span class="chip ' + (alerts.length ? "red" : "green") + '" style="margin-left:auto">' + alerts.length + "</span></h3>" + (alerts.length ? '<ul class="list-plain">' + alerts.slice(0, 14).map(function (a) { return '<li><span style="font-size:18px">' + a[1] + '</span><span class="grow">' + esc(a[2]) + '</span><span class="chip ' + a[0] + '">' + (a[0] === "red" ? "act" : "watch") + "</span></li>"; }).join("") + "</ul>" : '<p class="muted">All clear.</p>') + "</div></div>";
+        return "<tr><td>" + (i + 1) + "</td><td>" + esc(it.name) + '</td><td class="num">' + it.qty + '</td><td class="num"><b>' + N(it.revenue) + "</b></td></tr>"; }).join("") + "</table>" + (both.topItems.length ? "" : emptyBrand("<b>No sales in the last 30 days yet.</b><br>Best sellers show up here as the tills ring up orders.", "jollof-shawarma.webp")) + "</div>" +
+      '<div class="card"><h3>🔔 Alerts <span class="chip ' + (alerts.length ? "red" : "green") + '" style="margin-left:auto">' + alerts.length + "</span></h3>" + (alerts.length ? '<ul class="list-plain">' + alerts.slice(0, 14).map(function (a) { return '<li><span style="font-size:18px">' + a[1] + '</span><span class="grow">' + esc(a[2]) + '</span><span class="chip ' + a[0] + '">' + (a[0] === "red" ? "act" : "watch") + "</span></li>"; }).join("") + "</ul>" : emptyBrand("<b>All clear.</b><br>Nothing needs your attention at either branch.", "suya-paper.webp")) + "</div></div>";
   }
 
   /* ======================= QA ======================= */
