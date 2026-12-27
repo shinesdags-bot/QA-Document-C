@@ -18,7 +18,8 @@
     ["ceo", "📊 CEO", F],
     ["qa", "✅ QA", with_(["manager", "supervisor", "qa_manager", "qa_assistant"])],
     ["menu", "📋 Menu", with_(["manager"])],
-    ["staff", "👥 Staff", with_(["manager"])]
+    ["staff", "👥 Staff", with_(["manager"])],
+    ["alerts", "🔔 Alerts", with_(["manager", "supervisor", "cashier", "qa_manager", "qa_assistant", "customer_rep", "inventory_officer", "purchaser"]), "hidden"]   // opened from the bell
   ];
   var ROLE_LABEL = { admin: "Admin", ceo: "CEO", accountant: "Accountant", manager: "Manager", supervisor: "Supervisor", cashier: "Cashier",
     qa_manager: "QA Manager", qa_assistant: "QA Assistant", customer_rep: "Customer Rep", inventory_officer: "Inventory Officer", purchaser: "Purchaser" };
@@ -90,7 +91,8 @@
     branchName: branchName, ing: ing, today: today, nowIso: nowIso, fmtTime: fmtTime, fmtDate: fmtDate, fmtDT: fmtDT, toast: toast, modal: modal,
     closeModal: closeModal, val: val, num: num, write: write, act: act, nextNumber: nextNumber, hashPin: hashPin, branchesVisible: branchesVisible,
     staffOfBranch: staffOfBranch, managersOf: managersOf, ROLE_LABEL: ROLE_LABEL, isFull: isFull, F: F, allBranches: allBranches, allowedBranches: allowedBranches, worksAt: worksAt, limits: limits, VIEWS: VIEWS, PALETTE: PALETTE, askManager: askManager, render: render,
-    printHtml: printHtml, receiptHtml: receiptHtml, go: go, store: function () { return store; } };
+    printHtml: printHtml, receiptHtml: receiptHtml, go: go, store: function () { return store; },
+    myAlerts: myAlerts, unreadCount: unreadCount, alertRows: alertRows, markRead: markRead, drawBell: drawBell, itemsMap: itemsMap, branchOnHand: branchOnHand, is86: is86 };
 
   /* ================= boot ================= */
   async function boot() {
@@ -253,9 +255,10 @@
     var multi = bs.length > 1;
     var app = document.getElementById("app");
     app.innerHTML = '<header class="top"><div class="brand"><img src="logo.png" alt=""><div><b>STREET SUYA</b><span>Meats \'R\' Us</span></div></div>' +
-      '<span class="spacer"></span><nav class="nav">' + VIEWS.filter(function (v) { return can(v[2]); }).map(function (v) { return '<a href="#' + v[0] + '" data-act="go" data-v="' + v[0] + '" class="' + (S.view === v[0] ? "on" : "") + '">' + v[1] + "</a>"; }).join("") + "</nav>" +
+      '<span class="spacer"></span><nav class="nav">' + VIEWS.filter(function (v) { return can(v[2]) && !v[3]; }).map(function (v) { return '<a href="#' + v[0] + '" data-act="go" data-v="' + v[0] + '" class="' + (S.view === v[0] ? "on" : "") + '">' + v[1] + "</a>"; }).join("") + "</nav>" +
       (multi ? '<select class="branch-sel" data-change="branch" title="Branch this device is working for">' + bs.map(function (b) { return '<option value="' + b.id + '"' + (b.id === S.branch ? " selected" : "") + ">📍 " + esc(b.name) + (b.is_central ? " ★" : "") + "</option>"; }).join("") + "</select>"
         : '<span class="branch-chip">' + esc(branchName(S.branch)) + "</span>") +
+      '<button id="bell" class="bell" data-act="go" data-v="alerts" title="Alerts"></button>' +
       '<button id="syncpill" class="pill" data-act="sync-panel"></button>' +
       '<div class="who"><div class="avatar" style="background:' + colourFor(a) + '">' + esc(initials(a.full_name || a.email)) + '</div><div class="small" style="line-height:1.1"><b>' + esc((a.full_name || a.email || "").split(" ")[0]) +
       '</b><br><span style="color:#bbb">' + esc(ROLE_LABEL[a.role]) + '</span></div><button class="btn-x" data-act="lock">Switch</button></div></header><main id="main"></main>';
@@ -270,8 +273,39 @@
       else main.innerHTML = "<p>Unknown screen</p>";
     } catch (e) { console.error(e); main.innerHTML = '<div class="banner red">Something went wrong drawing this screen: ' + esc(e.message) + "</div>"; }
   }
-  var lastPending = -1, rerenderT = null;
+  var lastPending = -1, rerenderT = null, lastPosSig = "";
+  /* what the POS tiles show that sync can change (direct-sale stock, 86, prices): redraw the tiles only when it changed */
+  function posSig() {
+    try { var oh = branchOnHand(); return S.branch + "|" + store.all("menu_items").map(function (m) { var x = SS.sellState(m, { onHand: oh, unavailable: is86(m.id) }); return m.id + (x.ok ? 1 : 0) + (x.stock == null ? "" : x.stock) + (m.price || ""); }).join(","); } catch (e) { return ""; }
+  }
+  /* ---------- alerts (per user, read/unread; made by the server, mirrored on this device so they also work offline) ---------- */
+  function myAlerts(memberId) {
+    var id = memberId || (S.actor && S.actor.id);
+    return store.all("alerts", function (a) { return a.member_id === id; }).sort(function (a, b) { return a.at < b.at ? 1 : -1; });
+  }
+  function unreadCount() { return myAlerts().filter(function (a) { return !a.read_at; }).length; }
+  function drawBell() {
+    var b = $("#bell"); if (!b) return;
+    var n = unreadCount();
+    b.className = "bell" + (n ? " on" : "") + (S.view === "alerts" ? " sel" : "");
+    b.innerHTML = "🔔" + (n ? '<span class="badge">' + (n > 99 ? "99+" : n) + "</span>" : "");
+    b.title = n ? n + " unread alert" + (n > 1 ? "s" : "") : "No unread alerts";
+  }
+  /* local copies of the alerts the server will create for a purchase step (same ids → the server's copy wins, nothing doubles) */
+  function alertRows(ids, po, step, title, body) {
+    var seen = {}, now = nowIso();
+    return ids.filter(function (m) { if (!m || seen[m] || (S.actor && m === S.actor.id)) return false; seen[m] = 1; return true; }).map(function (m) {
+      return { table: "alerts", row: { id: po.id + ":" + step + ":" + m, member_id: m, branch_id: po.branch_id, kind: "purchase", title: title, body: body || "", ref_table: "purchase_orders", ref_id: po.id, at: now, read_at: null } };
+    });
+  }
+  async function markRead(ids) {
+    var now = nowIso(), ch = [];
+    ids.forEach(function (id) { var a = store.get("alerts", id); if (a && !a.read_at && S.actor && a.member_id === S.actor.id) ch.push({ table: "alerts", row: { id: id, read_at: now } }); });
+    if (ch.length) await write(ch);
+    drawBell();
+  }
   function onStatus(st) {
+    drawBell();
     var p = $("#syncpill");
     if (p) {
       var cls = !st.online ? "sync-off" : st.lastError ? "sync-err" : st.pending ? "sync-wait" : "sync-ok";
@@ -286,7 +320,7 @@
       rerenderT = setTimeout(function () {
         var ae = document.activeElement, typing = ae && /INPUT|TEXTAREA|SELECT/.test(ae.tagName) && $("#main") && $("#main").contains(ae);
         if (!$("#overlay") && !typing && S.view !== "pos") renderView();
-        else if (S.view === "pos" && !$("#overlay")) renderCartOnly();
+        else if (S.view === "pos" && !$("#overlay")) { var sig = posSig(); if (sig !== lastPosSig) refreshTiles(); else renderCartOnly(); }
       }, 400);
     }
     lastPending = st.pending;
@@ -352,8 +386,14 @@
   function tillId() { return store.getMeta("device").short; }
   function openShift() { return store.all("shifts", function (s) { return s.branch_id === S.branch && s.till === tillId() && s.status === "open"; })[0] || null; }
   function catList() { return store.all("categories").sort(function (a, b) { return a.sort - b.sort; }); }
+  function itemsMap() { var m = {}; store.all("menu_items").forEach(function (x) { m[x.id] = x; }); return m; }
+  function branchOnHand(b) { return SS.onHand(store.all("stock_moves"), b || S.branch); }
+  function is86(itemId, b) { var a = store.get("menu_availability", (b || S.branch) + ":" + itemId); return !!(a && a.unavailable && !a.deleted); }
+  function cartQty(itemId) { return S.cart.reduce(function (a, l) { return a + (l.item_id === itemId ? l.qty : 0); }, 0); }
+  function sellNow(m, oh) { return SS.sellState(m, { onHand: oh || branchOnHand(), unavailable: is86(m.id), inCart: cartQty(m.id) }); }
   function itemsOf(cat) { return store.all("menu_items", function (m) { return m.category_id === cat && m.active !== false; }).sort(function (a, b) { return a.sort - b.sort; }); }
   function renderPOS(main) {
+    lastPosSig = posSig();
     var cats = catList();
     if (!S.posCat || !cats.some(function (c) { return c.id === S.posCat; })) S.posCat = cats[0] && cats[0].id;
     var cat = store.get("categories", S.posCat) || {};
@@ -362,15 +402,18 @@
       var n = itemsOf(c.id).length;
       return '<button class="cat' + (isLight(c.colour) ? " light" : "") + (c.id === S.posCat ? " on" : "") + '" style="--c:' + c.colour + '" data-act="pos-cat" data-id="' + c.id + '">' + esc(c.name) + "<small>" + n + " items</small></button>";
     }).join("") + '<button class="btn ghost" data-act="pos-recent" style="margin-top:auto">🧾 Recent sales</button><button class="btn ghost" data-act="shift-close">💰 Close shift</button></aside>' +
-      '<section class="tiles">' + itemsOf(S.posCat).map(function (m) {
-        var ok = SS.sellable(m);
-        return '<button class="tile' + (isLight(cat.colour) ? " light" : "") + (ok ? "" : " off") + '" style="--c:' + cat.colour + '" data-act="pos-add" data-id="' + m.id + '"' + (ok ? "" : " disabled") + ">" +
+      '<section class="tiles">' + (function (oh) { return itemsOf(S.posCat).map(function (m) {
+        var ss = SS.sellState(m, { onHand: oh, unavailable: is86(m.id), inCart: 0 }), left = ss.stock == null ? null : SS.round(ss.stock - (inCart[m.id] || 0), 4);
+        var ok = ss.ok, canAdd = ok && (left == null || left > 0);
+        return '<button class="tile' + (isLight(cat.colour) ? " light" : "") + (ok ? "" : " off") + (canAdd ? "" : " full") + '" style="--c:' + cat.colour + '" data-act="pos-add" data-id="' + m.id + '"' + (ok ? "" : " disabled") + ">" +
           '<div class="ph">' + (m.photo ? '<img src="img/' + esc(m.photo) + '" alt="" loading="lazy">' : '<span class="emo">' + emojiFor(m, cat) + "</span>") +
-          (inCart[m.id] ? '<span class="q">' + inCart[m.id] + "</span>" : "") + (m.variant ? '<span class="var">' + esc(m.variant) + "</span>" : "") + "</div>" +
+          (inCart[m.id] ? '<span class="q">' + inCart[m.id] + "</span>" : "") + (m.variant ? '<span class="var">' + esc(m.variant) + "</span>" : "") +
+          (ss.reason === "86" ? '<span class="soldout">86 · unavailable</span>' : ss.reason === "out" ? '<span class="soldout">Out of stock</span>' : "") +
+          (ss.stock != null && ss.ok ? '<span class="stk' + (left <= 3 ? " low" : "") + '">' + SS.qtyFmt(Math.max(0, left)) + " left</span>" : "") + "</div>" +
           '<div class="tb"><div class="n">' + esc(m.name) + "</div>" +
           (m.description ? '<div class="d">' + esc(m.description) + "</div>" : "") +
-          '<div class="p">' + (ok ? N(m.price) : "Price needed") + "</div></div></button>";
-      }).join("") + '</section><aside class="cart" id="cart"></aside></div>';
+          '<div class="p">' + (ss.reason === "price" ? "Price needed" : N(m.price)) + "</div></div></button>";
+      }).join(""); })(branchOnHand()) + '</section><aside class="cart" id="cart"></aside></div>';
     renderCart();
   }
   function emojiFor(m, cat) {
@@ -406,16 +449,17 @@
       '<div class="row mt8"><button class="btn sm" data-act="pos-discount"' + (S.cart.length ? "" : " disabled") + '>% Discount</button><button class="btn sm" data-act="cart-clear"' + (S.cart.length ? "" : " disabled") + '>Clear</button><span class="grow"></span><span class="tiny muted">' + S.cart.reduce(function (a, l) { return a + l.qty; }, 0) + " items</span></div>" +
       '<button class="paybtn" data-act="pos-pay"' + (S.cart.length ? "" : " disabled") + ">Pay " + (S.cart.length ? N(t.total) : "") + "</button></div>";
   }
-  function refreshTiles() { if (S.view === "pos") { var sc = $(".tiles") ? $(".tiles").scrollTop : 0; renderPOS($("#main")); if ($(".tiles")) $(".tiles").scrollTop = sc; } }
+  function refreshTiles() { lastPosSig = posSig(); if (S.view === "pos") { var sc = $(".tiles") ? $(".tiles").scrollTop : 0; renderPOS($("#main")); if ($(".tiles")) $(".tiles").scrollTop = sc; } }
   ACT["pos-cat"] = function (el) { S.posCat = el.getAttribute("data-id"); refreshTiles(); };
   ACT["pos-add"] = function (el) {
-    var m = store.get("menu_items", el.getAttribute("data-id")); if (!SS.sellable(m)) return toast("This item has no price yet. A manager sets it on the Manager's Desk.", "err");
+    var m = store.get("menu_items", el.getAttribute("data-id")), ss = sellNow(m);
+    if (!ss.ok) return toast(ss.reason === "price" ? "This item has no price yet. A manager sets it on the Manager's Desk." : ss.reason === "86" ? SS.itemLabel(m) + " is marked unavailable (86) at this branch." : SS.itemLabel(m) + (cartQty(m.id) ? ": no more in stock (all " + cartQty(m.id) + " are in the cart)." : " is out of stock. It becomes sellable when a purchase is confirmed into stock."), "err");
     if (!openShift()) return toast("Open the shift first.", "err");
     var l = S.cart.find(function (x) { return x.item_id === m.id; });
     if (l) l.qty++; else S.cart.push({ item_id: m.id, name: m.name, variant: m.variant || "", price: +m.price, qty: 1 });
     refreshTiles();
   };
-  ACT["cart-inc"] = function (el) { S.cart[+el.getAttribute("data-i")].qty++; refreshTiles(); };
+  ACT["cart-inc"] = function (el) { var l = S.cart[+el.getAttribute("data-i")], m = store.get("menu_items", l.item_id); if (m && !sellNow(m).ok) return toast(SS.itemLabel(m) + ": no more in stock.", "err"); l.qty++; refreshTiles(); };
   ACT["cart-dec"] = function (el) { var l = S.cart[+el.getAttribute("data-i")]; l.qty--; if (l.qty <= 0) S.cart.splice(+el.getAttribute("data-i"), 1); if (!S.cart.length) S.discount = null; refreshTiles(); };
   ACT["cart-del"] = function (el) { S.cart.splice(+el.getAttribute("data-i"), 1); if (!S.cart.length) S.discount = null; refreshTiles(); };
   ACT["cart-clear"] = function () { S.cart = []; S.discount = null; S.customer = null; refreshTiles(); };
@@ -541,7 +585,7 @@
       staff_id: S.actor.id, customer_id: S.customer ? S.customer.customer_id : null, card_id: S.customer ? S.customer.card_id : null, source: "pos", lines: S.cart.map(function (l) { return Object.assign({}, l, { total: SS.round(l.price * l.qty) }); }), subtotal: t.subtotal,
       discount: t.discount, discount_reason: S.discount ? S.discount.reason : "", discount_by: S.discount ? S.discount.by : null,
       total: t.total, payments: r.payments, change_due: r.change, status: "paid" };
-    var moves = SS.saleMoves(sale, store.all("recipe_lines"), "sale");
+    var moves = SS.saleMoves(sale, store.all("recipe_lines"), "sale", itemsMap());
     var extra = [], mem = (r.payments || []).filter(function (p) { return p.method === "member"; }).reduce(function (a, p) { return a + p.amount; }, 0);
     if (mem > 0) extra.push({ table: "card_txns", row: { id: sale.id + ":redeem", card_id: sale.card_id, branch_id: S.branch, kind: "redeem", amount: -SS.round(mem), method: "pos", sale_id: sale.id, shift_id: sale.shift_id, at: now, day: sale.day, offline: !!r.offlineCard, note: sale.number } });
     await write([{ table: "sales", row: sale }].concat(moves.map(function (m) { return { table: "stock_moves", row: m }; })).concat(extra));
@@ -621,7 +665,7 @@
   };
   async function doVoid(s, kind, reason, approver) {
     var v = Object.assign({}, s, { status: kind || "void", void_reason: reason || s.void_reason, void_by: approver, void_at: nowIso() });
-    var moves = SS.saleMoves(v, store.all("recipe_lines"), "void");
+    var moves = SS.saleMoves(v, store.all("recipe_lines"), "void", itemsMap());
     var mem = (s.payments || []).filter(function (p) { return p.method === "member"; }).reduce(function (a, p) { return a + (+p.amount); }, 0);
     if (mem > 0 && s.card_id) moves.push({ __card: true, id: s.id + ":refund", card_id: s.card_id, branch_id: s.branch_id, kind: "refund", amount: SS.round(mem), method: "pos", sale_id: s.id, at: nowIso(), day: today(), note: s.number + " void" });
     await write([{ table: "sales", row: v }].concat(moves.map(function (m) { if (m.__card) { delete m.__card; return { table: "card_txns", row: m }; } return { table: "stock_moves", row: m }; })).concat([act("void", "Sale " + s.number + " " + (kind || "void") + " (" + N(s.total) + "), approved by " + memberName(approver) + ": " + reason, s.id, s.branch_id)]));

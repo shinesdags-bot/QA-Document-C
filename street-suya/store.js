@@ -7,8 +7,8 @@
   "use strict";
   var TABLES = ["branches", "members", "categories", "menu_items", "ingredients", "reorder_levels", "recipe_lines", "suppliers",
     "stock_moves", "shifts", "sales", "expenses", "purchase_orders", "transfers", "stocktakes", "qa_checks", "qa_ncrs", "activity",
-    "customers", "cards", "card_txns", "complaints", "settings"];
-  var DB_NAME = "street-suya", DB_VER = 2;
+    "customers", "cards", "card_txns", "complaints", "alerts", "menu_availability", "settings"];
+  var DB_NAME = "street-suya", DB_VER = 3;
 
   function make(opts) {
     opts = opts || {};
@@ -138,6 +138,7 @@
           var x = res[o.op_id];
           if (!x) return;                                     // not answered: keep for next round
           tx.objectStore("outbox").delete(o.op_id); done.push(o.op_id);
+          if (x.ok && x.result === "ignored") refetch.push([o.table, o.row.id]);   // the server keeps no such row (e.g. an alert it did not create): match it
           if (!x.ok) { refetch.push([o.table, o.row.id]); var iss = { op_id: o.op_id, table: o.table, row_id: o.row.id, reason: x.reason, at: new Date().toISOString(), row: o.row }; tx.objectStore("issues").put(iss); issues.push(iss); }
         });
         await txDone(tx);

@@ -62,14 +62,17 @@
     var exps = all("expenses", function (e) { return e.branch_id === b && e.day === d; });
     var ncr = all("qa_ncrs", function (n) { return n.branch_id === b && n.status === "open"; });
     var trf = all("transfers", function (t) { return (t.branch_id === b || t.from_branch === b) && (t.status === "requested" || t.status === "dispatched"); });
-    var pos = all("purchase_orders", function (p) { return p.branch_id === b && p.status === "awaiting_qa"; });
+    var pos = all("purchase_orders", function (p) { return p.branch_id === b && PO_NEXT[p.status] && p.status !== "pending_approval"; });
+    var off86 = all("menu_availability", function (x) { return x.branch_id === b && x.unavailable; });
     var comp = all("complaints", function (c) { return c.branch_id === b && c.status === "open"; });
     var todo = [];
     up.forEach(function (m) { todo.push('<li><span class="chip red">Price</span><span class="grow"><b>' + esc(SS.itemLabel(m)) + "</b> has no price and cannot be sold.</span>" + (is("manager") ? '<button class="btn sm red" data-act="desk-price" data-id="' + m.id + '">Set price</button>' : "") + "</li>"); });
     voids.forEach(function (s) { todo.push('<li><span class="chip amber">Void</span><span class="grow"><b>' + esc(s.number) + "</b> " + N(s.total) + " · " + esc(s.void_reason || "") + ' <span class="small muted">by ' + esc(U.memberName(s.void_requested_by)) + "</span></span>" +
       '<button class="btn sm" data-act="desk-void-no" data-id="' + s.id + '">Reject</button><button class="btn sm red" data-act="desk-void-yes" data-id="' + s.id + '">Approve void</button></li>'); });
     if (pend.length && is("manager")) todo.push('<li><span class="chip blue">Staff</span><span class="grow">' + pend.length + " sign-up" + (pend.length > 1 ? "s" : "") + " waiting for approval</span><button class=\"btn sm\" data-act=\"go\" data-v=\"staff\">Open Staff</button></li>");
-    pos.forEach(function (p) { todo.push('<li><span class="chip amber">QA</span><span class="grow">Delivery <b>' + esc(p.number) + "</b> is waiting for the QA Manager before it enters stock.</span><button class=\"btn sm\" data-act=\"go\" data-v=\"purchases\">Open</button></li>"); });
+    pos.forEach(function (p) { var st = PO_NEXT[p.status], mine = myStep(p); todo.push('<li><span class="chip ' + (PO_CHIP[p.status] || "amber") + '">Purchase</span><span class="grow"><b>' + esc(p.number) + "</b> " + esc(SS.PO_LABEL[p.status]) + ' <span class="small muted">· next: ' + (mine ? "you" : esc(PO_WHO[st])) + '</span></span><button class="btn sm' + (mine ? " red" : "") + '" data-act="po-open" data-id="' + p.id + '">' + (mine ? PO_BTN[mine] : "Open") + "</button></li>"); });
+    all("purchase_orders", function (p) { return p.branch_id === b && p.shortfall && p.stocked_at && p.stocked_at > SS.addDays(d, -7); }).forEach(function (p) { todo.push('<li><span class="chip red">Short</span><span class="grow">Purchase <b>' + esc(p.number) + "</b> arrived short of what was bought.</span><button class=\"btn sm\" data-act=\"po-open\" data-id=\"" + p.id + "\">Open</button></li>"); });
+    off86.forEach(function (x) { var m = get("menu_items", x.menu_item_id); if (m) todo.push('<li><span class="chip black">86</span><span class="grow"><b>' + esc(SS.itemLabel(m)) + "</b> is marked unavailable here.</span>" + (is("manager") ? '<button class="btn sm" data-act="mi-86" data-id="' + m.id + '">Back on sale</button>' : "") + "</li>"); });
     trf.forEach(function (t) { todo.push('<li><span class="chip blue">Transfer</span><span class="grow"><b>' + esc(t.number) + "</b> " + esc(bname(t.from_branch)) + " → " + esc(bname(t.branch_id)) + " · " + t.status + '</span><button class="btn sm" data-act="go" data-v="transfers">Open</button></li>'); });
     ncr.forEach(function (n) { todo.push('<li><span class="chip red">NCR</span><span class="grow">' + esc(n.description) + '</span><button class="btn sm" data-act="go" data-v="qa">Open QA</button></li>'); });
     comp.forEach(function (c) { todo.push('<li><span class="chip amber">Complaint</span><span class="grow">' + esc(c.text) + '</span><button class="btn sm" data-act="go" data-v="customers">Open</button></li>'); });
@@ -81,6 +84,7 @@
     main.innerHTML = pageH("Manager's Desk — " + esc(bname(b)), "Today " + U.fmtDate(d) + " · everything that needs a decision, in one place") +
       '<div class="grid4">' + kpi("Sales today", N(sum.revenue), sum.count + " orders", "var(--red)") + kpi("Open shifts", shifts.length, shifts.map(function (s) { return "Till " + esc(s.till); }).join(", ") || "none", "var(--yellow)") +
       kpi("Low stock", low.length, low.length ? esc(low.slice(0, 3).map(function (x) { return x.ingredient.name; }).join(", ")) : "all fine", "#7C3AED") + kpi("Expenses today", N(sum.expenses), exps.length + " entries", "#0EA5E9") + "</div>" +
+      '<div class="mt">' + poApprovalCard(b) + "</div>" +
       '<div class="grid2 mt"><div class="card"><h3>📝 To do <span class="chip ' + (todo.length ? "red" : "green") + '" style="margin-left:auto">' + todo.length + "</span></h3>" + (todo.length ? '<ul class="list-plain">' + todo.join("") + "</ul>" : '<p class="muted">Nothing waiting. 🎉</p>') + "</div>" +
       '<div class="col"><div class="card"><h3>👥 Staff on duty</h3>' + (Object.keys(onDuty).length ? '<ul class="list-plain">' + Object.keys(onDuty).map(function (id) {
         var m = get("members", id) || {}, s = onDuty[id];
@@ -223,24 +227,43 @@
     };
   }
 
-  /* ======================= PURCHASES (with QA gate) ======================= */
+  /* ======================= PURCHASES: purchase list → approval → purchase → QA → inventory ======================= */
+  var PO_NEXT = { pending_approval: "approve", approved: "purchase", purchased: "qa", qa_passed: "stock" };
+  var PO_WHO = { approve: "Accountant / Manager", purchase: "Purchaser", qa: "QA Manager", stock: "Inventory Officer" };
+  var PO_BTN = { approve: "Approve / reject", purchase: "Record purchase", qa: "QA check", stock: "Confirm into stock" };
+  var PO_CHIP = { pending_approval: "amber", approved: "blue", declined: "red", purchased: "blue", qa_passed: "yellow", qa_failed: "red", stocked: "green", cancelled: "" };
+  function poChip(s) { return '<span class="chip ' + (PO_CHIP[s] || "") + '">' + esc(SS.PO_LABEL[s] || String(s || "").replace(/_/g, " ")) + "</span>"; }
+  function myStep(p) { var step = PO_NEXT[p.status]; return step && SS.poCan(step, S.actor, p) ? step : null; }
+  function poVisible(p, b) { return p.branch_id === b || (role() === "qa_manager" && p.status === "purchased"); }
+  function poItems(p) { return (p.lines || []).map(function (l) { var u = U.ing(l.ingredient_id); return SS.qtyFmt(l.actual_qty != null ? l.actual_qty : l.qty, u.unit) + " " + u.name; }).join(", "); }
   function purchases(main) {
-    var b = S.branch, tab = vs("poTab", "orders");
-    var head = pageH("Purchases — " + esc(bname(b)), "Order from Meats 'R' Us (default) or others. Every delivery passes Street Suya QA before it enters stock.",
-      is("manager", "purchaser") ? '<button class="btn red" data-act="po-new">+ New purchase order</button>' : "") + tabsHtml("poTab", [["orders", "Purchase orders"], ["suppliers", "Suppliers"]]);
+    var b = S.branch, tab = vs("poTab", "lists"), f = S.viewState.poF;
+    var head = pageH("Purchases — " + esc(bname(b)), "Purchase list → approval → purchase made → QA check → inventory approval. Goods enter stock only after Inventory confirms them.",
+      SS.poCan("raise", S.actor, { branch_id: b }) ? '<button class="btn red" data-act="po-new">+ Raise purchase list</button>' : "") + tabsHtml("poTab", [["lists", "Purchase lists"], ["suppliers", "Suppliers"]]);
     if (tab === "suppliers") {
       main.innerHTML = head + '<div class="card"><div class="row mb"><span class="grow"></span>' + (is("manager", "purchaser") ? '<button class="btn sm" data-act="sup-edit">+ Supplier</button>' : "") + '</div><table class="t"><tr><th>Supplier</th><th>Phone</th><th>Notes</th><th></th></tr>' + all("suppliers").map(function (s) {
-        return "<tr><td><b>" + esc(s.name) + "</b>" + (s.is_default_meat ? ' <span class="chip red">default meat</span>' : "") + "</td><td>" + esc(s.phone) + '</td><td class="small">' + esc(s.notes) + "</td><td>" + (is("manager", "purchaser") ? '<button class="btn sm" data-act="sup-edit" data-id="' + s.id + '">Edit</button>' : "") + "</td></tr>"; }).join("") + "</table></div>";
+        return "<tr><td><b>" + esc(s.name) + "</b>" + (s.is_default_meat ? ' <span class="chip red">default</span>' : "") + "</td><td>" + esc(s.phone) + '</td><td class="small">' + esc(s.notes) + "</td><td>" + (is("manager", "purchaser") ? '<button class="btn sm" data-act="sup-edit" data-id="' + s.id + '">Edit</button>' : "") + "</td></tr>"; }).join("") + "</table></div>";
       return;
     }
-    var list = all("purchase_orders", function (p) { return p.branch_id === b || (role() === "qa_manager" && !b); }).sort(function (x, y) { return x.created_at < y.created_at ? 1 : -1; });
-    var qaWait = all("purchase_orders", function (p) { return p.status === "awaiting_qa" && (p.branch_id === b || role() === "qa_manager"); });
-    main.innerHTML = head + (qaWait.length ? '<div class="banner amber">⏳ ' + qaWait.length + " deliver" + (qaWait.length > 1 ? "ies are" : "y is") + " waiting for QA" + (role() === "qa_manager" || full() ? " — open to pass or reject." : " (QA Manager decides).") + "</div>" : "") +
-      '<div class="card"><table class="t"><tr><th>PO</th><th>Supplier</th><th>Lines</th><th class="num">Total</th><th>Status</th><th>Updated</th><th></th></tr>' + (list.length ? list.map(function (p) {
-        var sup = get("suppliers", p.supplier_id) || {};
-        return "<tr><td><b>" + esc(p.number) + "</b>" + (p.branch_id !== b ? ' <span class="chip">' + esc(bname(p.branch_id)) + "</span>" : "") + "</td><td>" + esc(sup.name || "") + '</td><td class="small">' + esc((p.lines || []).map(function (l) { return SS.qtyFmt(l.qty, U.ing(l.ingredient_id).unit) + " " + U.ing(l.ingredient_id).name; }).join(", ")) +
-          '</td><td class="num">' + N(p.total) + "</td><td>" + chipStatus(p.status) + '</td><td class="small">' + U.fmtDT(p.qa_at || p.received_at || p.ordered_at || p.created_at) + '</td><td><button class="btn sm" data-act="po-open" data-id="' + p.id + '">Open</button></td></tr>'; }).join("") : '<tr><td colspan="7" class="muted">No purchase orders yet.</td></tr>') + "</table></div>";
+    var mine = all("purchase_orders", function (p) { return poVisible(p, b) && PO_NEXT[p.status]; });
+    var groups = [["todo", "For me", function (p) { return !!myStep(p); }], ["pending_approval", "Pending approval"], ["approved", "Approved · to buy"], ["purchased", "Awaiting QA"],
+      ["qa_passed", "Awaiting inventory"], ["stocked", "In stock"], ["closed", "Rejected / failed / cancelled", function (p) { return ["declined", "qa_failed", "cancelled"].indexOf(p.status) >= 0; }], ["all", "All", function () { return true; }]];
+    var fn = function (g) { return g[2] || function (p) { return p.status === g[0]; }; };
+    var base = all("purchase_orders", function (p) { return poVisible(p, b) && SS.PO_LABEL[p.status]; });
+    if (!f) f = base.some(function (p) { return myStep(p); }) ? "todo" : "all";
+    var g = groups.filter(function (x) { return x[0] === f; })[0] || groups[0];
+    var list = base.filter(fn(g)).sort(function (x, y) { return (x.raised_at || x.created_at) < (y.raised_at || y.created_at) ? 1 : -1; });
+    var todoN = mine.filter(function (p) { return myStep(p); }).length;
+    main.innerHTML = head +
+      (todoN ? '<div class="banner amber">👉 ' + todoN + " purchase list" + (todoN > 1 ? "s wait" : " waits") + " for you.</div>" : "") +
+      '<div class="pl-filters">' + groups.map(function (x) { var n = base.filter(fn(x)).length; return '<button class="' + (x[0] === g[0] ? "on" : "") + '" data-act="po-filter" data-v="' + x[0] + '">' + x[1] + (n && x[0] !== "all" && x[0] !== "stocked" && x[0] !== "closed" ? '<span class="n">' + n + "</span>" : "") + "</button>"; }).join("") + "</div>" +
+      '<div class="card"><table class="t"><tr><th>List</th><th>Raised</th><th>Supplier</th><th>Items</th><th class="num">Estimate</th><th class="num">Actual</th><th>Status</th><th>Next</th><th></th></tr>' + (list.length ? list.map(function (p) {
+        var sup = get("suppliers", p.supplier_id) || {}, step = PO_NEXT[p.status], me = myStep(p);
+        return '<tr class="' + (p.shortfall ? "short" : "") + '"><td><b>' + esc(p.number) + "</b>" + (p.branch_id !== b ? ' <span class="chip">' + esc(bname(p.branch_id)) + "</span>" : "") + '</td><td class="small">' + U.fmtDT(p.raised_at || p.created_at) + "<br>" + esc(U.memberName(p.created_by)) + "</td><td>" + esc(sup.name || "") + '</td><td class="small">' + esc(poItems(p)) +
+          '</td><td class="num">' + N(p.total) + '</td><td class="num">' + (p.actual_total != null ? N(p.actual_total) : "—") + "</td><td>" + poChip(p.status) + (p.shortfall ? ' <span class="chip red">short</span>' : "") + '</td><td class="small">' + (step ? (me ? "<b>You</b>" : esc(PO_WHO[step])) : "—") +
+          '</td><td><button class="btn sm' + (me ? " red" : "") + '" data-act="po-open" data-id="' + p.id + '">' + (me ? PO_BTN[me] : "Open") + "</button></td></tr>"; }).join("") : '<tr><td colspan="9" class="muted">' + (g[0] === "todo" ? "Nothing waits for you." : "No purchase lists here yet.") + "</td></tr>") + "</table></div>";
   }
+  ACT["po-filter"] = function (el) { S.viewState.poF = el.getAttribute("data-v"); rerender(); };
   ACT["sup-edit"] = function (el) {
     var id = el.getAttribute("data-id"), s = id ? get("suppliers", id) : { id: SS.uuid(), name: "", phone: "", notes: "" };
     var o = U.modal(id ? "Edit supplier" : "New supplier", '<label class="f">Name<input class="in" id="sn" value="' + esc(s.name) + '"></label><label class="f mt">Phone<input class="in" id="sp" value="' + esc(s.phone) + '"></label><label class="f mt">Notes<input class="in" id="so" value="' + esc(s.notes) + '"></label>', '<button class="btn" data-act="close-modal">Cancel</button><button class="btn red" id="sok">Save</button>', "narrow");
@@ -248,73 +271,193 @@
   };
   ACT["po-new"] = function () {
     var def = all("suppliers", function (s) { return s.is_default_meat; })[0];
-    var p = { id: SS.uuid(), branch_id: S.branch, number: U.nextNumber("PO"), supplier_id: def ? def.id : null, status: "draft", lines: [], total: 0, created_by: S.actor.id };
-    poEdit(p, true);
+    poEdit({ id: SS.uuid(), branch_id: S.branch, number: U.nextNumber("PL"), supplier_id: def ? def.id : null, status: "pending_approval", lines: [], total: 0, created_by: S.actor.id }, true);
   };
   function poEdit(p, isNew) {
-    var lines = (p.lines || []).map(function (l) { return Object.assign({}, l); }); if (!lines.length) lines.push({ ingredient_id: "ing-beef", qty: "", unit_cost: "" });
-    var o = U.modal((isNew ? "New purchase order " : "Edit ") + esc(p.number), '<div class="grid2"><label class="f">Supplier<select class="in" id="ps">' + all("suppliers").map(function (s) { return '<option value="' + s.id + '"' + (s.id === p.supplier_id ? " selected" : "") + ">" + esc(s.name) + "</option>"; }).join("") +
-      '</select></label><label class="f">Expected delivery<input class="in" id="pd" type="date" value="' + (p.expected_date || U.today()) + '"></label></div><div id="pl" class="mt"></div><button class="btn sm mt8" id="padd">+ Line</button><div class="mt right" style="font-size:20px;font-weight:850" id="ptot"></div>' +
-      '<label class="f mt">Note<input class="in" id="pn" value="' + esc(p.note || "") + '"></label>', '<button class="btn" data-act="close-modal">Cancel</button><button class="btn" id="psave">Save draft</button><button class="btn red" id="pord">Save &amp; mark ordered</button>', "wide");
+    var lines = (p.lines || []).map(function (l) { return { ingredient_id: l.ingredient_id, qty: l.qty, est_cost: l.est_cost == null ? "" : l.est_cost }; });
+    if (!lines.length) lines.push({ ingredient_id: "ing-beef", qty: "", est_cost: "" });
+    var o = U.modal((isNew ? "Raise purchase list " : "Edit purchase list ") + esc(p.number) + " — " + esc(bname(p.branch_id)),
+      '<div class="grid2"><label class="f">Supplier<select class="in" id="ps">' + all("suppliers").map(function (s) { return '<option value="' + s.id + '"' + (s.id === p.supplier_id ? " selected" : "") + ">" + esc(s.name) + "</option>"; }).join("") +
+      '</select></label><label class="f">Needed by<input class="in" id="pd" type="date" value="' + (p.expected_date || U.today()) + '"></label></div><div id="pl" class="mt"></div><button class="btn sm mt8" id="padd">+ Item</button><div class="mt right" style="font-size:20px;font-weight:850" id="ptot"></div>' +
+      '<label class="f mt">Note<input class="in" id="pn" value="' + esc(p.note || "") + '" placeholder="Why, for what, any brand…"></label><div class="small muted mt8">Sends an alert to the CEO, Accountant, Admin, QA Manager and the ' + esc(bname(p.branch_id)) + " Manager. Nothing is bought until an Accountant or Manager approves.</div>",
+      '<button class="btn" data-act="close-modal">Cancel</button><button class="btn red" id="pok">' + (isNew ? "Raise list for approval" : "Save changes") + "</button>", "wide");
     function draw() {
-      $("#pl", o).innerHTML = '<table class="t"><tr><th>Ingredient</th><th class="num">Qty</th><th class="num">Unit cost (₦)</th><th class="num">Line</th><th></th></tr>' + lines.map(function (l, i) {
-        return '<tr><td><select class="in sm" data-i="' + i + '" data-k="ingredient_id">' + ingOpts(l.ingredient_id) + '</select></td><td class="num"><input class="in sm" style="width:110px" type="number" step="any" data-i="' + i + '" data-k="qty" value="' + l.qty + '"></td><td class="num"><input class="in sm" style="width:130px" type="number" step="any" data-i="' + i + '" data-k="unit_cost" value="' + (l.unit_cost == null ? "" : l.unit_cost) + '"></td><td class="num">' + N((+l.qty || 0) * (+l.unit_cost || 0)) + '</td><td><button class="btn sm" data-rm="' + i + '">✕</button></td></tr>'; }).join("") + "</table>";
-      $("#ptot", o).textContent = "Total " + N(lines.reduce(function (a, l) { return a + (+l.qty || 0) * (+l.unit_cost || 0); }, 0));
-      $$("[data-k]", o).forEach(function (e) { e.onchange = function () { var l = lines[+e.getAttribute("data-i")], k = e.getAttribute("data-k"); l[k] = k === "ingredient_id" ? e.value : (e.value === "" ? "" : +e.value); draw(); }; });
+      $("#pl", o).innerHTML = '<table class="t"><tr><th>Item</th><th class="num">Quantity</th><th class="num">Est. unit cost (₦)</th><th class="num">Est. line</th><th></th></tr>' + lines.map(function (l, i) {
+        return '<tr><td><select class="in sm" data-i="' + i + '" data-k="ingredient_id">' + ingOpts(l.ingredient_id) + '</select></td><td class="num"><input class="in sm" style="width:110px" type="number" min="0" step="any" data-i="' + i + '" data-k="qty" value="' + l.qty + '"></td><td class="num"><input class="in sm" style="width:130px" type="number" min="0" step="any" data-i="' + i + '" data-k="est_cost" value="' + l.est_cost + '"></td><td class="num" id="plt' + i + '">' + N((+l.qty || 0) * (+l.est_cost || 0)) + '</td><td><button class="btn sm" data-rm="' + i + '">✕</button></td></tr>'; }).join("") + "</table>";
+      sums();
+      // update totals in place (no redraw while typing, so focus never jumps)
+      $$("[data-k]", o).forEach(function (e) { e.oninput = e.onchange = function () { var i = +e.getAttribute("data-i"), l = lines[i], k = e.getAttribute("data-k"); l[k] = k === "ingredient_id" ? e.value : (e.value === "" ? "" : +e.value); if ($("#plt" + i, o)) $("#plt" + i, o).textContent = N((+l.qty || 0) * (+l.est_cost || 0)); sums(); }; });
       $$("[data-rm]", o).forEach(function (e) { e.onclick = function () { lines.splice(+e.getAttribute("data-rm"), 1); draw(); }; });
     }
-    draw(); $("#padd", o).onclick = function () { lines.push({ ingredient_id: "ing-beef", qty: "", unit_cost: "" }); draw(); };
-    async function save(order) {
-      var ls = lines.filter(function (l) { return +l.qty > 0; }).map(function (l) { return { ingredient_id: l.ingredient_id, qty: +l.qty, unit_cost: l.unit_cost === "" ? null : +l.unit_cost }; });
-      if (!ls.length) return U.toast("Add at least one line with a quantity.", "err");
-      var np = Object.assign({}, p, { supplier_id: U.val("#ps", o), expected_date: U.val("#pd", o), note: U.val("#pn", o), lines: ls, total: SS.round(ls.reduce(function (a, l) { return a + l.qty * (l.unit_cost || 0); }, 0)) });
-      if (order) { np.status = "ordered"; np.ordered_by = S.actor.id; np.ordered_at = U.nowIso(); }
-      await W([{ table: "purchase_orders", row: np }, act("purchase", "PO " + np.number + (order ? " ordered" : " saved") + " · " + N(np.total), np.id)]); U.closeModal(); U.toast("Saved.", "ok"); rerender();
-    }
-    $("#psave", o).onclick = function () { save(false); }; $("#pord", o).onclick = function () { save(true); };
-  }
-  ACT["po-open"] = function (el) {
-    var p = get("purchase_orders", el.getAttribute("data-id")), sup = get("suppliers", p.supplier_id) || {};
-    var canEdit = is("manager", "purchaser") && (p.status === "draft" || p.status === "ordered");
-    var canRecv = is("manager", "purchaser", "inventory_officer") && p.status === "ordered";
-    var canQA = (role() === "qa_manager" || full()) && p.status === "awaiting_qa";
-    var body = '<div class="row mb"><span class="chip">' + esc(bname(p.branch_id)) + "</span><b>" + esc(sup.name || "") + "</b>" + chipStatus(p.status) + '<span class="grow"></span><span class="small muted">Expected ' + U.fmtDate(p.expected_date) + "</span></div>" +
-      '<table class="t"><tr><th>Ingredient</th><th class="num">Ordered</th><th class="num">Unit cost</th><th class="num">Received</th><th class="num">Passed QA</th><th>QA note</th></tr>' + p.lines.map(function (l, i) {
-        var u = U.ing(l.ingredient_id);
-        return "<tr><td>" + esc(u.name) + '</td><td class="num">' + SS.qtyFmt(l.qty, u.unit) + '</td><td class="num">' + (l.unit_cost != null ? N(l.unit_cost) : "—") + '</td><td class="num">' + (canRecv ? '<input class="in sm" style="width:100px" type="number" step="any" id="rq' + i + '" value="' + l.qty + '">' : l.received_qty != null ? SS.qtyFmt(l.received_qty) : "") +
-          '</td><td class="num">' + (canQA ? '<input class="in sm" style="width:100px" type="number" step="any" id="qq' + i + '" value="' + (l.received_qty != null ? l.received_qty : l.qty) + '">' : l.passed_qty != null ? SS.qtyFmt(l.passed_qty) : "") + "</td><td>" + (canQA ? '<input class="in sm" id="qn' + i + '">' : esc(l.qa_note || "")) + "</td></tr>"; }).join("") + "</table>" +
-      (p.note ? '<p class="small muted">' + esc(p.note) + "</p>" : "") +
-      (canRecv ? '<div class="banner blue mt">Count what arrived. Goods then wait for QA before they enter stock.</div>' : "") +
-      (canQA ? '<div class="card mt"><h3>🚚 Receiving QA check</h3><div class="grid4"><label class="f">Storage<select class="in" id="qs"><option value="chilled">Chilled (≤ 5 °C)</option><option value="frozen">Frozen (≤ −15 °C)</option><option value="ambient">Ambient</option></select></label><label class="f">Temperature (°C)<input class="in" id="qt" type="number" step="0.1"></label>' +
-        '<label class="f">Packaging intact<select class="in" id="qp"><option value="1">Yes</option><option value="0">No</option></select></label><label class="f">In date / smell OK<select class="in" id="qd"><option value="1">Yes</option><option value="0">No</option></select></label></div><div class="small muted mt8">Passed quantities enter ' + esc(bname(p.branch_id)) + " stock. Anything not passed is rejected and a non-conformance is raised.</div></div>" : "") +
-      (p.qa_by ? '<p class="small mt">QA by <b>' + esc(U.memberName(p.qa_by)) + "</b> " + U.fmtDT(p.qa_at) + (p.qa_note ? " · " + esc(p.qa_note) : "") + "</p>" : "");
-    var foot = '<button class="btn" data-act="close-modal">Close</button>' + (canEdit ? '<button class="btn" id="poedit">Edit</button>' : "") + (is("manager", "purchaser") && (p.status === "draft" || p.status === "ordered") ? '<button class="btn" id="pocan">Cancel PO</button>' : "") +
-      (canRecv ? '<button class="btn red" id="porecv">Record delivery</button>' : "") + (canQA ? '<button class="btn" id="porej">Reject all</button><button class="btn green" id="popass">Pass QA → stock</button>' : "");
-    var o = U.modal("Purchase " + esc(p.number), body, foot, "wide");
-    if ($("#poedit", o)) $("#poedit", o).onclick = function () { poEdit(p, false); };
-    if ($("#pocan", o)) $("#pocan", o).onclick = async function () { if (!confirm("Cancel this PO?")) return; await W([{ table: "purchase_orders", row: Object.assign({}, p, { status: "cancelled" }) }]); U.closeModal(); rerender(); };
-    if ($("#porecv", o)) $("#porecv", o).onclick = async function () {
-      var ls = p.lines.map(function (l, i) { return Object.assign({}, l, { received_qty: +U.val("#rq" + i, o) || 0 }); });
-      await W([{ table: "purchase_orders", row: Object.assign({}, p, { lines: ls, status: "awaiting_qa", received_by: S.actor.id, received_at: U.nowIso() }) }, act("purchase", "Delivery for " + p.number + " received; waiting for QA", p.id, p.branch_id)]);
-      U.closeModal(); U.toast("Delivery recorded. QA Manager decides next.", "ok"); rerender();
+    function sums() { $("#ptot", o).textContent = "Estimate " + N(lines.reduce(function (a, l) { return a + (+l.qty || 0) * (+l.est_cost || 0); }, 0)); }
+    draw(); $("#padd", o).onclick = function () { lines.push({ ingredient_id: "ing-beef", qty: "", est_cost: "" }); draw(); };
+    $("#pok", o).onclick = async function () {
+      var merged = {}, order = [];
+      lines.forEach(function (l) { if (!(+l.qty > 0)) return; if (!merged[l.ingredient_id]) { merged[l.ingredient_id] = { ingredient_id: l.ingredient_id, qty: 0, est_cost: l.est_cost === "" ? null : +l.est_cost }; order.push(l.ingredient_id); } merged[l.ingredient_id].qty = SS.round(merged[l.ingredient_id].qty + +l.qty, 4); });
+      var ls = order.map(function (k) { return merged[k]; });
+      if (!ls.length) return U.toast("Add at least one item with a quantity.", "err");
+      var np = Object.assign({}, p, { supplier_id: U.val("#ps", o), expected_date: U.val("#pd", o), note: U.val("#pn", o), lines: ls, total: SS.poTotals(ls).est, status: "pending_approval", raised_at: p.raised_at || U.nowIso() });
+      var ch = [{ table: "purchase_orders", row: np }];
+      if (isNew) ch = ch.concat(U.alertRows(SS.poAudience(all("members"), np.branch_id, S.actor.id), np, "raised", "Purchase list " + np.number + " needs approval",
+        (S.actor.full_name || "Staff") + " raised " + np.number + " for " + bname(np.branch_id) + " · est. " + N(np.total)));
+      await W(ch); U.closeModal(); U.toast(isNew ? "Purchase list raised. Approvers have been alerted." : "Saved.", "ok"); rerender();
     };
-    async function decide(rejectAll) {
+  }
+  function poSteps(p) {
+    var idx = SS.PO_FLOW.indexOf(p.status), labels = ["Raised", "Approved", "Purchased", "QA passed", "In stock"];
+    var bad = p.status === "declined" ? 1 : p.status === "qa_failed" ? 3 : -1;
+    if (p.status === "declined") idx = 1; if (p.status === "qa_failed") idx = 3; if (p.status === "cancelled") idx = p.approval_at ? 2 : 1;
+    return '<div class="steps">' + labels.map(function (l, i) {
+      var cls = i === bad ? "bad" : (i < idx || (p.status === "stocked" && i === idx)) ? "done" : i === idx && bad < 0 && p.status !== "cancelled" ? "cur" : "";
+      return '<div class="s ' + cls + '">' + (i === 1 && p.status === "declined" ? "Rejected" : i === 3 && p.status === "qa_failed" ? "QA failed" : l) + "</div>"; }).join("") + "</div>";
+  }
+  function compressPhoto(file) {
+    return new Promise(function (res, rej) {
+      var rd = new FileReader();
+      rd.onload = function () {
+        var im = new Image();
+        im.onload = function () {
+          var mx = 1100, sc = Math.min(1, mx / Math.max(im.width, im.height)), cv = document.createElement("canvas");
+          cv.width = Math.round(im.width * sc); cv.height = Math.round(im.height * sc); cv.getContext("2d").drawImage(im, 0, 0, cv.width, cv.height);
+          var q = 0.72, out = cv.toDataURL("image/jpeg", q); while (out.length > 380000 && q > 0.3) { q -= 0.12; out = cv.toDataURL("image/jpeg", q); }
+          res(out);
+        };
+        im.onerror = function () { rej(new Error("That file is not a photo.")); }; im.src = rd.result;
+      };
+      rd.onerror = function () { rej(rd.error); }; rd.readAsDataURL(file);
+    });
+  }
+  ACT["po-open"] = function (el) { poOpen(el.getAttribute("data-id")); };
+  function poOpen(id) {
+    var p = get("purchase_orders", id); if (!p) return U.toast("That purchase list is not on this device yet.", "err");
+    var sup = get("suppliers", p.supplier_id) || {}, step = myStep(p), who = function (x) { return esc(U.memberName(x)); };
+    var canEdit = p.status === "pending_approval" && (p.created_by === S.actor.id || full() || role() === "manager");
+    var canCancel = (p.status === "pending_approval" || p.status === "approved") && (p.created_by === S.actor.id || SS.PO_ROLES.approve.indexOf(role()) >= 0);
+    var stage = SS.PO_FLOW.indexOf(p.status); if (p.status === "qa_failed") stage = 3; if (p.status === "declined" || p.status === "cancelled") stage = p.purchased_at ? 2 : 0;
+    var showBought = stage >= 2 || step === "purchase", showQA = stage >= 3 || step === "qa", showStock = p.status === "stocked" || step === "stock";
+    var rows = (p.lines || []).map(function (l, i) {
+      var u = U.ing(l.ingredient_id), short = l.confirmed_qty != null && SS.lineShort(l) > 0;
+      var bought = step === "purchase" ? '<input class="in sm" style="width:90px" type="number" min="0" step="any" id="aq' + i + '" value="' + l.qty + '">' : l.actual_qty != null ? SS.qtyFmt(l.actual_qty) : "";
+      var cost = step === "purchase" ? '<input class="in sm" style="width:110px" type="number" min="0" step="any" id="ac' + i + '" value="' + (l.est_cost == null ? "" : l.est_cost) + '">' : l.actual_cost != null ? N(l.actual_cost) : "";
+      var recv = step === "qa" ? '<input class="in sm" style="width:90px" type="number" min="0" step="any" id="rq' + i + '" value="' + (l.actual_qty || 0) + '">' : l.received_qty != null ? SS.qtyFmt(l.received_qty) : "";
+      var pass = step === "qa" ? '<input class="in sm" style="width:90px" type="number" min="0" step="any" id="qq' + i + '" value="' + (l.actual_qty || 0) + '">' : l.passed_qty != null ? SS.qtyFmt(l.passed_qty) : "";
+      var qn = step === "qa" ? '<input class="in sm" style="width:130px" id="qn' + i + '" placeholder="note">' : esc(l.qa_note || "");
+      var conf = step === "stock" ? '<input class="in sm" style="width:90px" type="number" min="0" step="any" id="cq' + i + '" data-max="' + (l.passed_qty || 0) + '" data-bought="' + (l.actual_qty || 0) + '" value="' + (l.passed_qty || 0) + '">' : l.confirmed_qty != null ? SS.qtyFmt(l.confirmed_qty) + (short ? ' <span class="chip red">short ' + SS.qtyFmt(SS.lineShort(l)) + "</span>" : "") : "";
+      return '<tr class="' + (short ? "short" : "") + '"><td><b>' + esc(u.name) + '</b> <span class="small muted">' + esc(u.unit) + '</span></td><td class="num">' + SS.qtyFmt(l.qty) + '</td><td class="num">' + (l.est_cost != null ? N(l.est_cost) : "—") + "</td>" +
+        (showBought ? '<td class="num">' + bought + '</td><td class="num">' + cost + "</td>" : "") + (showQA ? '<td class="num">' + recv + '</td><td class="num">' + pass + "</td><td>" + qn + "</td>" : "") + (showStock ? '<td class="num">' + conf + "</td>" : "") + "</tr>";
+    }).join("");
+    var hist = [];
+    hist.push("Raised by <b>" + who(p.created_by) + "</b> " + U.fmtDT(p.raised_at || p.created_at));
+    if (p.approval_at) hist.push((p.status === "declined" ? '<span class="down">Rejected</span>' : "Approved") + " by <b>" + who(p.approval_by) + "</b> " + U.fmtDT(p.approval_at) + (p.approval_reason ? " · “" + esc(p.approval_reason) + "”" : ""));
+    if (p.purchased_at) hist.push("Bought by <b>" + who(p.purchased_by) + "</b> " + U.fmtDT(p.purchased_at) + " · " + N(p.actual_total));
+    if (p.qa_at) hist.push("QA " + (p.status === "qa_failed" ? '<span class="down">failed</span>' : "passed") + " by <b>" + who(p.qa_by) + "</b> " + U.fmtDT(p.qa_at) + (p.ncr_id ? ' · <span class="chip red">NCR raised</span>' : ""));
+    if (p.stocked_at) hist.push("Confirmed into stock by <b>" + who(p.stocked_by) + "</b> " + U.fmtDT(p.stocked_at) + (p.shortfall ? ' · <span class="chip red">received less than bought</span>' : ""));
+    if (p.cancelled_at) hist.push("Cancelled by <b>" + who(p.cancelled_by) + "</b> " + U.fmtDT(p.cancelled_at));
+    var tot = SS.poTotals(p.lines);
+    var body = poSteps(p) + '<div class="row mb"><span class="chip">📍 ' + esc(bname(p.branch_id)) + "</span><b>" + esc(sup.name || "") + "</b>" + poChip(p.status) + '<span class="grow"></span><span class="small muted">Needed by ' + U.fmtDate(p.expected_date) + "</span></div>" +
+      '<table class="t"><tr><th>Item</th><th class="num">Requested</th><th class="num">Est. unit</th>' + (showBought ? '<th class="num">Bought</th><th class="num">Unit cost</th>' : "") + (showQA ? '<th class="num">Received</th><th class="num">Passed QA</th><th>QA note</th>' : "") + (showStock ? '<th class="num">Into stock</th>' : "") + "</tr>" + rows +
+      '<tr><td colspan="3" class="right"><b>Estimate ' + N(p.total) + "</b></td>" + (showBought ? '<td colspan="2" class="num"><b id="acttot">' + (p.actual_total != null ? N(p.actual_total) : "") + "</b></td>" : "") + (showQA ? "<td colspan=3></td>" : "") + (showStock ? "<td></td>" : "") + "</tr></table>" +
+      (p.note ? '<p class="small"><b>Note:</b> ' + esc(p.note) + "</p>" : "") +
+      '<ul class="list-plain small mt8">' + hist.map(function (h) { return "<li>" + h + "</li>"; }).join("") + "</ul>" +
+      (p.receipt_photo ? '<div class="mt8"><div class="small muted">Receipt</div><a href="' + p.receipt_photo + '" target="_blank" rel="noopener"><img class="receipt-ph" src="' + p.receipt_photo + '" alt="Receipt photo"></a></div>' : "") +
+      (step === "approve" ? '<div class="card mt"><h3>✅ Your decision</h3><label class="f">Reason (required to reject)<textarea class="in" id="apr" rows="2" placeholder="e.g. approved for the weekend / buy next week"></textarea></label></div>' : "") +
+      (p.status === "pending_approval" && p.created_by === S.actor.id ? '<div class="banner blue mt">Waiting for an Accountant or Manager. You cannot approve your own list.</div>' : "") +
+      (step === "purchase" ? '<div class="card mt"><h3>🧾 Purchase made</h3><div class="small muted">Enter what was actually bought and paid. Put 0 for anything not bought.</div><label class="f mt8">Receipt photo (optional)<input class="in" type="file" accept="image/*" capture="environment" id="rph"></label><img id="rphv" class="receipt-ph mt8" style="display:none" alt=""></div>' : "") +
+      (step === "qa" ? '<div class="card mt"><h3>🚚 Receiving QA check (Street Suya QA)</h3><div class="grid4"><label class="f">Storage<select class="in" id="qs"><option value="chilled">Chilled (≤ 5 °C)</option><option value="frozen">Frozen (≤ −15 °C)</option><option value="ambient">Ambient</option></select></label><label class="f">Temperature (°C)<input class="in" id="qt" type="number" step="0.1"></label>' +
+        '<label class="f">Packaging intact<select class="in" id="qp"><option value="1">Yes</option><option value="0">No</option></select></label><label class="f">In date / smell OK<select class="in" id="qd"><option value="1">Yes</option><option value="0">No</option></select></label></div><div class="small muted mt8">Passed goods then wait for the Inventory Officer to confirm them into ' + esc(bname(p.branch_id)) + " stock. Anything rejected raises a non-conformance.</div></div>" : "") +
+      (step === "stock" ? '<div class="banner blue mt">Count what is physically in the store. Only these quantities enter ' + esc(bname(p.branch_id)) + ' stock (and make direct-sale items sellable). <span id="shortw"></span></div>' : "");
+    var foot = '<button class="btn" data-act="close-modal">Close</button>' + (canEdit ? '<button class="btn" id="poedit">Edit list</button>' : "") + (canCancel ? '<button class="btn" id="pocan">Cancel list</button>' : "") +
+      (step === "approve" ? '<button class="btn" id="porej" style="color:var(--red-d)">Reject</button><button class="btn green" id="poapr">Approve</button>' : "") +
+      (step === "purchase" ? '<button class="btn red" id="pobuy">Save purchase made</button>' : "") +
+      (step === "qa" ? '<button class="btn" id="poqf" style="color:var(--red-d)">Fail QA (reject all)</button><button class="btn green" id="poqp">Pass QA</button>' : "") +
+      (step === "stock" ? '<button class="btn green" id="postk">Approve into stock</button>' : "");
+    var o = U.modal("Purchase list " + esc(p.number), body, foot, "wide");
+    // mark this list's alerts read for me
+    U.markRead(U.myAlerts().filter(function (a) { return a.ref_id === p.id && !a.read_at; }).map(function (a) { return a.id; }));
+    var me = S.actor.full_name || "Staff", aud = function () { return SS.poAudience(all("members"), p.branch_id, S.actor.id); };
+    async function save(np, alerts) { await W([{ table: "purchase_orders", row: np }].concat(alerts || [])); U.closeModal(); rerender(); }
+    if ($("#poedit", o)) $("#poedit", o).onclick = function () { poEdit(p, false); };
+    if ($("#pocan", o)) $("#pocan", o).onclick = async function () { if (!confirm("Cancel purchase list " + p.number + "?")) return;
+      await save(Object.assign({}, p, { status: "cancelled", cancelled_by: S.actor.id, cancelled_at: U.nowIso() }), U.alertRows(aud().concat([p.created_by]), p, "cancelled", "Purchase list " + p.number + " cancelled", me + " cancelled " + p.number)); U.toast("Cancelled.", "ok"); };
+    function decide(ok) {
+      var reason = U.val("#apr", o).trim();
+      if (!ok && reason.length < 3) { U.toast("Give a reason for rejecting.", "err"); $("#apr", o).focus(); return; }
+      save(Object.assign({}, p, { status: ok ? "approved" : "declined", approval_by: S.actor.id, approval_at: U.nowIso(), approval_reason: reason }),
+        U.alertRows(aud().concat([p.created_by]), p, "decision", "Purchase list " + p.number + (ok ? " approved" : " rejected"), me + (ok ? " approved " : " rejected ") + p.number + (reason ? ": " + reason : "")))
+        .then(function () { U.toast(ok ? "Approved. The purchaser has been told." : "Rejected. The purchaser has been told.", ok ? "ok" : "err"); });
+    }
+    if ($("#poapr", o)) $("#poapr", o).onclick = function () { decide(true); };
+    if ($("#porej", o)) $("#porej", o).onclick = function () { decide(false); };
+    var photo = null;
+    if ($("#rph", o)) $("#rph", o).onchange = async function () { var fl = this.files && this.files[0]; if (!fl) return; try { photo = await compressPhoto(fl); $("#rphv", o).src = photo; $("#rphv", o).style.display = "block"; } catch (e) { U.toast(e.message, "err"); } };
+    if ($("#pobuy", o)) {
+      var upd = function () { $("#acttot", o).textContent = N(p.lines.reduce(function (a, l, i) { return a + (+U.val("#aq" + i, o) || 0) * (+U.val("#ac" + i, o) || 0); }, 0)); };
+      $$("[id^=aq],[id^=ac]", o).forEach(function (e) { e.oninput = upd; }); upd();
+      $("#pobuy", o).onclick = async function () {
+        var ls = p.lines.map(function (l, i) { return Object.assign({}, l, { actual_qty: Math.max(0, +U.val("#aq" + i, o) || 0), actual_cost: U.val("#ac" + i, o) === "" ? null : Math.max(0, +U.val("#ac" + i, o)) }); });
+        if (!ls.some(function (l) { return l.actual_qty > 0; })) return U.toast("Record at least one item bought (or cancel the list).", "err");
+        var tt = SS.poTotals(ls).actual;
+        await save(Object.assign({}, p, { status: "purchased", lines: ls, actual_total: tt, purchased_by: S.actor.id, purchased_at: U.nowIso(), receipt_photo: photo || p.receipt_photo || null }),
+          U.alertRows(SS.branchRoles(all("members"), p.branch_id, ["qa_manager", "qa_assistant", "inventory_officer", "manager"], S.actor.id).concat([p.created_by]), p, "purchased", "Purchase " + p.number + " bought: QA check on delivery", me + " bought " + p.number + " for " + N(tt) + ". QA checks it on delivery."));
+        U.toast("Purchase recorded. QA checks it on delivery.", "ok");
+      };
+    }
+    async function qa(failAll) {
       var data = { storage: U.val("#qs", o), temp: U.val("#qt", o), packaging: U.val("#qp", o) === "1", in_date: U.val("#qd", o) === "1", smell: U.val("#qd", o) === "1", po: p.number };
       var res = SS.qaResult("receiving", data), now = U.nowIso();
-      if (res === "fail" && !rejectAll && !confirm("The receiving check FAILS (temperature/packaging/date). Pass the goods anyway?")) return;
-      var ls = p.lines.map(function (l, i) { var rq = l.received_qty != null ? l.received_qty : l.qty; var pq = rejectAll ? 0 : Math.min(rq, Math.max(0, +U.val("#qq" + i, o) || 0)); return Object.assign({}, l, { passed_qty: pq, qa_note: U.val("#qn" + i, o) }); });
-      var passedAll = ls.every(function (l) { return l.passed_qty >= (l.received_qty != null ? l.received_qty : l.qty); }), none = ls.every(function (l) { return !l.passed_qty; });
-      var status = none ? "rejected" : passedAll ? "passed" : "partial";
-      var chk = { id: SS.uuid(), branch_id: p.branch_id, day: U.today(), at: now, kind: "receiving", data: data, result: none ? "fail" : res, ref_id: p.id, note: p.number };
-      var ch = [{ table: "qa_checks", row: chk }, { table: "purchase_orders", row: Object.assign({}, p, { lines: ls, status: status, qa_by: S.actor.id, qa_at: now, qa_check_id: chk.id }) }];
-      ls.forEach(function (l) { if (l.passed_qty > 0) ch.push({ table: "stock_moves", row: { id: p.id + ":purchase:" + l.ingredient_id, branch_id: p.branch_id, ingredient_id: l.ingredient_id, qty: l.passed_qty, kind: "purchase", day: U.today(), at: now, ref_id: p.id, unit_cost: l.unit_cost, note: p.number } }); });
-      if (status !== "passed") ch.push({ table: "qa_ncrs", row: { id: SS.uuid(), branch_id: p.branch_id, check_id: chk.id, kind: "receiving", raised_at: now, description: "Delivery " + p.number + " " + status + ": " + ls.filter(function (l) { return l.passed_qty < (l.received_qty != null ? l.received_qty : l.qty); }).map(function (l) { return U.ing(l.ingredient_id).name + " " + (l.qa_note || ""); }).join("; "), status: "open" } });
-      ch.push(act("qa", "QA " + status + " for delivery " + p.number, p.id, p.branch_id));
-      await W(ch); U.closeModal(); U.toast(status === "rejected" ? "Delivery rejected; NCR raised." : "Passed goods are now in stock.", status === "rejected" ? "err" : "ok"); rerender();
+      if (res === "fail" && !failAll && !confirm("The receiving check FAILS (temperature / packaging / date). Pass the goods anyway?")) return;
+      var ls = p.lines.map(function (l, i) { var rq = Math.max(0, +U.val("#rq" + i, o) || 0); return Object.assign({}, l, { received_qty: rq, passed_qty: failAll ? 0 : Math.min(rq, Math.max(0, +U.val("#qq" + i, o) || 0)), qa_note: U.val("#qn" + i, o) }); });
+      var anyPass = ls.some(function (l) { return l.passed_qty > 0; });
+      if (!failAll && !anyPass) { if (!confirm("Nothing passed. Record the delivery as FAILED?")) return; failAll = true; }
+      var anyFail = failAll || ls.some(function (l) { return l.passed_qty < l.received_qty || l.received_qty < (+l.actual_qty || 0); });
+      var st2 = failAll ? "qa_failed" : "qa_passed";
+      var chk = { id: SS.uuid(), branch_id: p.branch_id, day: U.today(), at: now, kind: "receiving", data: data, result: failAll ? "fail" : res, ref_id: p.id, note: p.number };
+      var ch = [{ table: "qa_checks", row: chk }, { table: "purchase_orders", row: Object.assign({}, p, { status: st2, lines: ls, qa_by: S.actor.id, qa_at: now, qa_check_id: chk.id, ncr_id: anyFail ? p.id + ":ncr" : null }) }];
+      if (anyFail) ch.push({ table: "qa_ncrs", row: { id: p.id + ":ncr", branch_id: p.branch_id, check_id: chk.id, kind: "receiving", raised_at: now, status: "open",
+        description: "Delivery " + p.number + (failAll ? " failed QA: nothing enters stock. " : " partly rejected at QA. ") + ls.filter(function (l) { return failAll || l.passed_qty < l.received_qty; }).map(function (l) { return U.ing(l.ingredient_id).name + " " + l.passed_qty + "/" + l.received_qty + (l.qa_note ? " (" + l.qa_note + ")" : ""); }).join("; ") } });
+      ch = ch.concat(failAll ? U.alertRows(aud().concat([p.created_by]), p, "qa", "Purchase " + p.number + " failed QA", me + " failed " + p.number + " at QA. Non-conformance raised; nothing enters stock.")
+        : U.alertRows(SS.branchRoles(all("members"), p.branch_id, ["inventory_officer", "manager"], S.actor.id).concat([p.created_by]), p, "qa", "Purchase " + p.number + " passed QA: confirm into stock", me + " passed " + p.number + " at QA" + (anyFail ? " (part rejected, NCR raised)" : "") + ". Inventory confirms the quantities."));
+      await W(ch); U.closeModal(); U.toast(failAll ? "QA failed: NCR raised, nothing enters stock." : "QA passed. Inventory confirms it into stock next.", failAll ? "err" : "ok"); rerender();
     }
-    if ($("#popass", o)) $("#popass", o).onclick = function () { decide(false); };
-    if ($("#porej", o)) $("#porej", o).onclick = function () { if (confirm("Reject the whole delivery?")) decide(true); };
-  };
+    if ($("#poqp", o)) $("#poqp", o).onclick = function () { qa(false); };
+    if ($("#poqf", o)) $("#poqf", o).onclick = function () { if (confirm("Fail the whole delivery? Nothing will enter stock.")) qa(true); };
+    if ($("#postk", o)) {
+      var chkShort = function () { var s = p.lines.filter(function (l, i) { return SS.lineShort(Object.assign({}, l, { confirmed_qty: +U.val("#cq" + i, o) || 0 })) > 0; }); $("#shortw", o).innerHTML = s.length ? '<b class="down">Short: ' + esc(s.map(function (l) { return U.ing(l.ingredient_id).name; }).join(", ")) + " — will be flagged.</b>" : ""; };
+      $$("[id^=cq]", o).forEach(function (e) { e.oninput = chkShort; }); chkShort();
+      $("#postk", o).onclick = async function () {
+        var bad = null, now = U.nowIso();
+        var ls = p.lines.map(function (l, i) { var c = Math.max(0, +U.val("#cq" + i, o) || 0); if (c > (+l.passed_qty || 0) + 1e-9) bad = U.ing(l.ingredient_id).name; var nl = Object.assign({}, l, { confirmed_qty: c }); nl.short_qty = SS.lineShort(nl); nl.short = nl.short_qty > 0; return nl; });
+        if (bad) return U.toast(bad + ": cannot confirm more than QA passed.", "err");
+        var short = SS.poShort(ls);
+        var ch = [{ table: "purchase_orders", row: Object.assign({}, p, { status: "stocked", lines: ls, stocked_by: S.actor.id, stocked_at: now, shortfall: short }) }];
+        ls.forEach(function (l) { if (l.confirmed_qty > 0) ch.push({ table: "stock_moves", row: { id: p.id + ":purchase:" + l.ingredient_id, branch_id: p.branch_id, ingredient_id: l.ingredient_id, qty: l.confirmed_qty, kind: "purchase", day: U.today(), at: now, ref_id: p.id, unit_cost: l.actual_cost, note: p.number } }); });
+        ch = ch.concat(U.alertRows((short ? aud() : []).concat([p.created_by]), p, "stocked", "Purchase " + p.number + " in stock" + (short ? " — SHORT" : ""), me + " confirmed " + p.number + " into " + bname(p.branch_id) + " stock" + (short ? ". Received less than was bought." : ".")));
+        await W(ch); U.closeModal(); U.toast(short ? "In stock — shortfall flagged." : "In stock. Direct-sale items are sellable now.", short ? "err" : "ok"); rerender();
+      };
+    }
+  }
+  window.UI.poOpen = poOpen;
+
+  /* ======================= ALERTS (bell) ======================= */
+  function alertsView(main) {
+    var list = U.myAlerts(), unread = list.filter(function (a) { return !a.read_at; }).length;
+    main.innerHTML = pageH("🔔 Alerts", "Your alerts on this device · they also arrive offline once this till has synced", unread ? '<button class="btn" data-act="al-read-all">Mark all read</button>' : "") +
+      '<div class="card" style="padding:0">' + (list.length ? '<ul class="alert-list">' + list.slice(0, 200).map(function (a) {
+        var p = a.ref_table === "purchase_orders" ? get("purchase_orders", a.ref_id) : null;
+        return '<li class="' + (a.read_at ? "" : "unread") + '" data-act="al-open" data-id="' + esc(a.id) + '">' + (a.read_at ? '<span style="width:10px"></span>' : '<span class="dot"></span>') + '<span class="ico">' + (/rejected|failed|SHORT|cancelled/.test(a.title) ? "⛔" : /approved|in stock/.test(a.title) ? "✅" : /QA/.test(a.title) ? "🧪" : "🧾") + '</span><span class="grow"><div class="ttl">' + esc(a.title) + '</div><div class="small muted">' + esc(a.body) + "</div></span>" +
+          '<span class="small muted nowrap">' + (a.branch_id ? esc(bname(a.branch_id)) + " · " : "") + U.fmtDT(a.at) + "<br>" + (p ? poChip(p.status) : "") + "</span></li>"; }).join("") + "</ul>" : '<p class="muted" style="padding:18px">No alerts yet.</p>') + "</div>";
+  }
+  ACT["al-open"] = async function (el) { var a = get("alerts", el.getAttribute("data-id")); if (!a) return; await U.markRead([a.id]); if (a.ref_table === "purchase_orders") poOpen(a.ref_id); rerender(); };
+  ACT["al-read-all"] = async function () { await U.markRead(U.myAlerts().filter(function (a) { return !a.read_at; }).map(function (a) { return a.id; })); rerender(); };
+  function poApprovalCard(branchFilter) {
+    var pend = all("purchase_orders", function (p) { return p.status === "pending_approval" && (!branchFilter || p.branch_id === branchFilter); }).sort(function (a, b) { return (a.raised_at || "") < (b.raised_at || "") ? -1 : 1; });
+    var un = U.myAlerts().filter(function (a) { return !a.read_at; });
+    return '<div class="card"><h3>🧾 Purchase lists to approve <span class="chip ' + (pend.length ? "amber" : "green") + '" style="margin-left:auto">' + pend.length + '</span><button class="btn sm" data-act="go" data-v="alerts">🔔 ' + un.length + " unread</button></h3>" +
+      (pend.length ? '<table class="t"><tr><th>List</th><th>Branch</th><th>Raised by</th><th>Items</th><th class="num">Estimate</th><th></th></tr>' + pend.map(function (p) {
+        var can = SS.poCan("approve", S.actor, p);
+        return "<tr><td><b>" + esc(p.number) + '</b><div class="tiny muted">' + U.fmtDT(p.raised_at || p.created_at) + "</div></td><td>" + esc(bname(p.branch_id)) + "</td><td>" + esc(U.memberName(p.created_by)) + '</td><td class="small">' + esc(poItems(p)) + '</td><td class="num">' + N(p.total) + '</td><td><button class="btn sm' + (can ? " green" : "") + '" data-act="po-open" data-id="' + p.id + '">' + (can ? "Approve / reject" : "View") + "</button></td></tr>"; }).join("") + "</table>"
+        : '<p class="muted">No purchase list is waiting for approval.</p>') + "</div>";
+  }
 
   /* ======================= TRANSFERS ======================= */
   function transfers(main) {
@@ -533,6 +676,8 @@
     all("transfers", function (x) { return x.discrepancy && x.status === "received" && x.received_at > SS.addDays(t, -7); }).forEach(function (x) { alerts.push(["red", "🔁", "Transfer " + x.number + " arrived short"]); });
     all("shifts", function (s) { return s.status === "closed" && Math.abs(+s.variance) >= 1000 && s.closed_at > SS.addDays(t, -7); }).forEach(function (s) { alerts.push(["red", "💰", "Cash " + (s.variance < 0 ? "short " : "over ") + N(Math.abs(s.variance)) + " on till " + s.till + " (" + bname(s.branch_id) + ")"]); });
     all("activity", function (a) { return a.kind === "alert" && a.at > SS.addDays(t, -7); }).forEach(function (a) { alerts.push(["red", "🔔", a.text]); });
+    all("purchase_orders", function (p) { return p.shortfall && p.stocked_at && p.stocked_at > SS.addDays(t, -7); }).forEach(function (p) { alerts.push(["red", "🧾", "Purchase " + p.number + " (" + bname(p.branch_id) + ") arrived short"]); });
+    all("purchase_orders", function (p) { return p.status === "qa_failed" && p.qa_at && p.qa_at > SS.addDays(t, -7); }).forEach(function (p) { alerts.push(["red", "🧪", "Purchase " + p.number + " (" + bname(p.branch_id) + ") failed QA"]); });
     var st0 = st().status();
     main.innerHTML = pageH("CEO dashboard", "Both branches side by side · today " + U.fmtDate(t) + " · " + (st0.online ? "live (synced " + (st0.lastSync ? U.fmtTime(st0.lastSync) : "—") + ")" : "offline: showing what this device last synced"),
       '<button class="btn" data-act="go" data-v="finance">Finance →</button>') +
@@ -541,6 +686,7 @@
           '<div class="grid3">' + kpi("Today", N(x.td.revenue), x.td.count + " orders", x.col) + kpi("This month", N(x.mo.revenue), x.mo.count + " orders", x.col) + kpi("Gross profit (month)", N(x.mo.gross), "COGS " + N(x.mo.cogs) + (x.mo.legacy ? " · " + x.mo.legacy + " imported sales have no cost data" : ""), "var(--green)") +
           kpi("Avg ticket today", N(x.td.count ? x.td.revenue / x.td.count : 0), "", "#0EA5E9") + kpi("Stock value", N(x.sv), x.low.length + " low", "#7C3AED") + kpi("QA today", x.qaDone + "/" + SS.DAILY_REQUIRED.length, x.qaFail ? '<span class="down">' + x.qaFail + " failed</span>" : "checks done", x.qaFail ? "var(--red)" : "var(--green)") + "</div>" +
           '<div class="small muted mt8">Today: cash ' + N(x.td.byMethod.cash) + " · transfer " + N(x.td.byMethod.transfer) + " · POS " + N(x.td.byMethod.card) + " · member " + N(x.td.byMethod.member || 0) + "</div></div>"; }).join("") + "</div>" +
+      '<div class="mt">' + poApprovalCard(null) + "</div>" +
       '<div class="grid2 mt"><div class="card"><h3>📊 Last 14 days</h3><div class="bars" style="height:170px">' + days.map(function (d, i) {
         var mx = Math.max.apply(null, daily[0].concat(daily[1] || [], [1]));
         return '<div class="b"><div class="duo">' + daily.map(function (arr, k) { return '<i title="' + esc(cols[k].b.name + " " + d + ": " + N(arr[i])) + '" style="height:' + Math.max(1, 100 * arr[i] / mx) + "%;background:" + cols[k].col + ';border-radius:4px 4px 0 0"></i>'; }).join("") + "</div></div>"; }).join("") +
@@ -627,10 +773,14 @@
     var head = pageH("Menu, recipes & ingredients", "Prices follow the menu board and apply to both branches. Recipes decide what each sale takes out of stock.") +
       tabsHtml("mnTab", [["items", "Menu items"], ["recipes", "Recipes"], ["ingredients", "Ingredients"]]);
     if (tab === "items") {
-      main.innerHTML = head + cats.map(function (c) {
-        return '<div class="card mb"><h3><span class="dotc" style="background:' + c.colour + '"></span>' + esc(c.name) + '</h3><table class="t"><tr><th style="width:70px"></th><th>Item</th><th>Description</th><th class="num">Price</th><th>On sale</th><th></th></tr>' + all("menu_items", function (m) { return m.category_id === c.id; }).sort(function (a, b) { return a.sort - b.sort; }).map(function (m) {
-          return '<tr><td>' + (m.photo ? '<img class="thumb" src="img/' + esc(m.photo) + '" alt="">' : '<span class="thumb e">🍢</span>') + "</td><td><b>" + esc(SS.itemLabel(m)) + '</b></td><td class="small muted">' + esc(m.description) + '</td><td class="num">' + (m.price == null ? '<span class="chip red">not set</span>' : N(m.price)) + "</td><td>" + (m.active !== false ? '<span class="chip green">yes</span>' : '<span class="chip">hidden</span>') +
-            '</td><td class="nowrap"><button class="btn sm" data-act="desk-price" data-id="' + m.id + '">Price</button> <button class="btn sm" data-act="mi-toggle" data-id="' + m.id + '">' + (m.active !== false ? "Hide" : "Show") + "</button></td></tr>"; }).join("") + "</table></div>"; }).join("");
+      var oh = U.branchOnHand(S.branch);
+      main.innerHTML = head + '<div class="banner blue">🥤 <span><b>Direct-sale</b> items (drinks and anything resold as-is) take 1 from their own stock item per sale and show “Out of stock” at 0 — stock comes in through Purchases (after QA and Inventory approval) or opening stock. <b>Made</b> items follow their recipe. <b>86</b> marks an item unavailable at ' + esc(bname(S.branch)) + " only.</span></div>" + cats.map(function (c) {
+        return '<div class="card mb"><h3><span class="dotc" style="background:' + c.colour + '"></span>' + esc(c.name) + '</h3><table class="t"><tr><th style="width:70px"></th><th>Item</th><th>Sold as</th><th class="num">Price</th><th>On sale</th><th>At ' + esc(bname(S.branch)) + '</th><th></th></tr>' + all("menu_items", function (m) { return m.category_id === c.id; }).sort(function (a, b) { return a.sort - b.sort; }).map(function (m) {
+          var direct = m.item_type === "direct" && m.stock_item_id, n86 = U.is86(m.id), q = direct ? (oh[m.stock_item_id] || 0) : null;
+          return '<tr><td>' + (m.photo ? '<img class="thumb" src="img/' + esc(m.photo) + '" alt="">' : '<span class="thumb e">🍢</span>') + "</td><td><b>" + esc(SS.itemLabel(m)) + '</b><div class="tiny muted">' + esc(m.description) + "</div></td><td>" +
+            (direct ? '<span class="chip blue">Direct-sale</span> <span class="small">' + esc(U.ing(m.stock_item_id).name) + "</span>" : '<span class="chip">Made · recipe</span>') + '</td><td class="num">' + (m.price == null ? '<span class="chip red">not set</span>' : N(m.price)) + "</td><td>" + (m.active !== false ? '<span class="chip green">yes</span>' : '<span class="chip">hidden</span>') + "</td><td>" +
+            (n86 ? '<span class="chip black">86 · unavailable</span>' : direct ? (q > 0 ? '<span class="chip green">' + SS.qtyFmt(q) + " in stock</span>" : '<span class="chip red">out of stock</span>') : '<span class="chip green">available</span>') +
+            '</td><td class="nowrap"><button class="btn sm" data-act="desk-price" data-id="' + m.id + '">Price</button> <button class="btn sm" data-act="mi-type" data-id="' + m.id + '">Type</button> <button class="btn sm" data-act="mi-86" data-id="' + m.id + '">' + (n86 ? "Back on" : "86") + '</button> <button class="btn sm" data-act="mi-toggle" data-id="' + m.id + '">' + (m.active !== false ? "Hide" : "Show") + "</button></td></tr>"; }).join("") + "</table></div>"; }).join("");
     } else if (tab === "recipes") {
       var items = all("menu_items").sort(function (a, b) { return (a.category_id + a.sort) < (b.category_id + b.sort) ? -1 : 1; }), rl = all("recipe_lines"), c = costs();
       var nr = rl.filter(function (r) { return r.needs_review; }).length;
@@ -647,6 +797,26 @@
         return "<tr><td><b>" + esc(i.name) + "</b>" + (i.needs_review ? ' <span class="chip amber">draft</span>' : "") + (i.active === false ? ' <span class="chip">inactive</span>' : "") + "</td><td>" + esc(i.unit) + '</td><td class="small">' + esc(i.kind) + '</td><td class="num">' + (i.cost != null ? N(i.cost) : "—") + '</td><td class="num">' + (cc[i.id] != null ? N(cc[i.id]) : "—") + '</td><td><button class="btn sm" data-act="ing-edit" data-id="' + i.id + '">Edit</button></td></tr>'; }).join("") + "</table></div>";
     }
   }
+  ACT["mi-86"] = async function (el) {
+    var m = get("menu_items", el.getAttribute("data-id")), id = S.branch + ":" + m.id, cur = get("menu_availability", id), on = !(cur && cur.unavailable);
+    if (!is("manager")) return U.toast("Only managers mark items unavailable.", "err");
+    await W([{ table: "menu_availability", row: { id: id, branch_id: S.branch, menu_item_id: m.id, unavailable: on, note: "" } }, act("menu", SS.itemLabel(m) + (on ? " marked 86 (unavailable)" : " back on sale") + " at " + bname(S.branch), m.id)]);
+    U.toast(SS.itemLabel(m) + (on ? " is 86 at " : " is back on sale at ") + bname(S.branch) + ".", "ok"); rerender();
+  };
+  ACT["mi-type"] = function (el) {
+    var m = get("menu_items", el.getAttribute("data-id")), direct = m.item_type === "direct";
+    var o = U.modal("How is " + esc(SS.itemLabel(m)) + " sold?", '<label class="row"><input type="radio" name="mt" value="made"' + (direct ? "" : " checked") + '> <span><b>Made</b> — cooked/assembled here; each sale takes its recipe ingredients out of stock. Always sellable unless 86.</span></label>' +
+      '<label class="row mt8"><input type="radio" name="mt" value="direct"' + (direct ? " checked" : "") + '> <span><b>Direct-sale</b> — resold as-is (drinks, packaged items). Linked 1:1 to a stock item; sellable only while that stock is above 0.</span></label>' +
+      '<label class="f mt">Stock item (direct-sale)<select class="in" id="msi"><option value="__new">➕ New stock item “' + esc(SS.itemLabel(m)) + '” (pcs)</option>' + ingOpts(m.stock_item_id || (all("recipe_lines", function (r) { return r.menu_item_id === m.id; })[0] || {}).ingredient_id) + "</select></label>",
+      '<button class="btn" data-act="close-modal">Cancel</button><button class="btn red" id="mok">Save</button>', "");
+    $("#mok", o).onclick = async function () {
+      var t = ($$("[name=mt]", o).filter(function (x) { return x.checked; })[0] || {}).value || "made", ch = [], sid = U.val("#msi", o);
+      if (t === "direct" && sid === "__new") { sid = "ing-" + m.id.replace(/^mi-/, "") + "-" + SS.uuid().slice(0, 4); ch.push({ table: "ingredients", row: { id: sid, name: SS.itemLabel(m), unit: "pcs", kind: "drink", cost: null, active: true, needs_review: false, sort: 90 } }); }
+      ch.push({ table: "menu_items", row: Object.assign({}, m, { item_type: t, stock_item_id: t === "direct" ? sid : m.stock_item_id || null }) });
+      ch.push(act("menu", SS.itemLabel(m) + " set to " + (t === "direct" ? "direct-sale (" + (U.ing(sid).name || sid) + ")" : "made (recipe)"), m.id, null));
+      await W(ch); U.closeModal(); U.toast("Saved.", "ok"); rerender();
+    };
+  };
   ACT["mi-toggle"] = async function (el) { var m = get("menu_items", el.getAttribute("data-id")); await W([{ table: "menu_items", row: Object.assign({}, m, { active: m.active === false }) }]); rerender(); };
   ACT["rc-edit"] = function (el) {
     var m = get("menu_items", el.getAttribute("data-id")), lines = all("recipe_lines", function (r) { return r.menu_item_id === m.id; }).map(function (r) { return Object.assign({}, r); }), removed = [];
@@ -739,5 +909,5 @@
     };
   };
 
-  window.VIEWS = { desk: desk, inventory: inventory, purchases: purchases, transfers: transfers, customers: customers, finance: finance, ceo: ceo, qa: qa, menu: menu, staff: staff };
+  window.VIEWS = { alerts: alertsView, desk: desk, inventory: inventory, purchases: purchases, transfers: transfers, customers: customers, finance: finance, ceo: ceo, qa: qa, menu: menu, staff: staff };
 })();

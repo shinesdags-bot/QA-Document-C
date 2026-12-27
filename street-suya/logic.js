@@ -74,24 +74,90 @@
     (recipeLines || []).forEach(function (r) { if (r.deleted) return; (idx[r.menu_item_id] = idx[r.menu_item_id] || []).push(r); });
     return idx;
   }
-  /* quantities to deduct for a sale's lines: {ingredient_id: qty} (positive numbers) */
-  function usageFor(lines, recipeLines) {
+  /* quantities to deduct for a sale's lines: {ingredient_id: qty} (positive numbers).
+     items (optional): menu items by id; a direct-sale item takes 1 of its own stock item per unit sold, a made item follows its recipe. */
+  function usageFor(lines, recipeLines, items) {
     var idx = recipeIndex(recipeLines), use = {};
     (lines || []).forEach(function (l) {
+      var mi = items && (items.get ? items.get(l.item_id) : items[l.item_id]);
+      if (mi && mi.item_type === "direct" && mi.stock_item_id) { use[mi.stock_item_id] = round((use[mi.stock_item_id] || 0) + (+l.qty), 4); return; }
       (idx[l.item_id] || []).forEach(function (r) { use[r.ingredient_id] = round((use[r.ingredient_id] || 0) + (+r.qty) * (+l.qty), 4); });
     });
     return use;
   }
   /* stock moves for a sale (sign -1) or its void (sign +1). Deterministic ids → a retried/duplicated sync never double-deducts. */
-  function saleMoves(sale, recipeLines, kind) {
+  function saleMoves(sale, recipeLines, kind, items) {
     kind = kind || "sale";
-    var sign = kind === "sale" ? -1 : 1, use = usageFor(sale.lines, recipeLines), out = [];
+    var sign = kind === "sale" ? -1 : 1, use = usageFor(sale.lines, recipeLines, items), out = [];
     Object.keys(use).sort().forEach(function (ing) {
       out.push({ id: sale.id + ":" + kind + ":" + ing, branch_id: sale.branch_id, ingredient_id: ing, qty: round(sign * use[ing], 4),
         kind: kind, day: kind === "sale" ? sale.day : lagosDay(), at: kind === "sale" ? sale.at : new Date().toISOString(), ref_id: sale.id, note: sale.number });
     });
     return out;
   }
+
+  /* ---------- POS: can this item be sold right now at this branch? ----------
+     ctx: { onHand: {ingredient_id: qty} for the branch, unavailable: bool (86), inCart: qty already in the cart }
+     → { ok, reason: "price"|"86"|"out"|null, stock: number|null (direct items: units left after the cart) } */
+  function sellState(mi, ctx) {
+    ctx = ctx || {};
+    if (!sellable(mi)) return { ok: false, reason: "price", stock: null };
+    if (ctx.unavailable) return { ok: false, reason: "86", stock: null };
+    if (mi.item_type === "direct" && mi.stock_item_id) {
+      var left = round(((ctx.onHand || {})[mi.stock_item_id] || 0) - (+ctx.inCart || 0), 4);
+      return { ok: left > 0, reason: left > 0 ? null : "out", stock: left };
+    }
+    return { ok: true, reason: null, stock: null };
+  }
+
+  /* ---------- purchases: purchase list → approval → purchase → QA → inventory (same rules as the server's suya.po_role) ---------- */
+  var PO_ROLES = {
+    raise: ["purchaser", "manager", "admin", "ceo"],
+    approve: ["accountant", "manager", "admin", "ceo"],
+    purchase: ["purchaser", "manager", "admin", "ceo"],
+    qa: ["qa_manager", "admin", "ceo"],
+    stock: ["inventory_officer", "manager", "admin", "ceo"]
+  };
+  var PO_FLOW = ["pending_approval", "approved", "purchased", "qa_passed", "stocked"];
+  var PO_LABEL = { pending_approval: "Pending approval", approved: "Approved · to buy", declined: "Rejected", purchased: "Bought · awaiting QA", qa_passed: "QA passed · awaiting inventory",
+    qa_failed: "QA failed", stocked: "In stock", cancelled: "Cancelled" };
+  function worksAtB(m, b) { return ["admin", "ceo", "accountant"].indexOf(m.role) >= 0 || (m.branches || []).indexOf(b) >= 0 || m.branch_id === b; }
+  /* may member m do step on purchase list po now? → null or the reason */
+  function poBlock(step, m, po) {
+    if (!m) return "Sign in first.";
+    if ((PO_ROLES[step] || []).indexOf(m.role) < 0) return "Your role cannot do this step.";
+    if (m.role !== "qa_manager" && po && po.branch_id && !worksAtB(m, po.branch_id)) return "Not your branch.";
+    var st = po ? po.status : null;
+    if (step === "raise") return null;
+    if (step === "approve") { if (st !== "pending_approval") return "Not waiting for approval."; if (po.created_by === m.id) return "You cannot approve your own purchase list."; return null; }
+    if (step === "purchase") return st === "approved" ? null : "Not approved yet.";
+    if (step === "qa") return st === "purchased" ? null : "Not waiting for QA.";
+    if (step === "stock") return st === "qa_passed" ? null : "QA must pass the delivery first.";
+    return "Unknown step.";
+  }
+  function poCan(step, m, po) { return poBlock(step, m, po) === null; }
+  /* who is alerted when a list is raised: Admin, CEO, Accountant, QA Manager, and Managers of that branch (never the actor) */
+  function poAudience(members, branch, actorId) {
+    return (members || []).filter(function (m) { return m.status === "active" && !m.deleted && m.id !== actorId &&
+      (["admin", "ceo", "accountant", "qa_manager"].indexOf(m.role) >= 0 || (m.role === "manager" && (m.branches || []).indexOf(branch) >= 0)); })
+      .map(function (m) { return m.id; }).sort();
+  }
+  function branchRoles(members, branch, roles, actorId) {
+    return (members || []).filter(function (m) { return m.status === "active" && !m.deleted && m.id !== actorId && roles.indexOf(m.role) >= 0 &&
+      ((m.branches || []).indexOf(branch) >= 0 || m.role === "qa_manager"); }).map(function (m) { return m.id; }).sort();
+  }
+  function poTotals(lines) {
+    var est = 0, act = 0;
+    (lines || []).forEach(function (l) { est += (+l.qty || 0) * (+l.est_cost || 0); act += (+l.actual_qty || 0) * (+l.actual_cost || 0); });
+    return { est: round(est), actual: round(act) };
+  }
+  /* inventory confirmation: short = missing at the store after QA (passed − confirmed) + not delivered (bought − received).
+     Goods QA rejected are not short (they have a non-conformance). Same rule as the server. */
+  function lineShort(l) {
+    var rec = l.received_qty != null ? +l.received_qty : (+l.actual_qty || 0);
+    return round(Math.max(0, (+l.passed_qty || 0) - (+l.confirmed_qty || 0)) + Math.max(0, (+l.actual_qty || 0) - rec), 4);
+  }
+  function poShort(lines) { return (lines || []).some(function (l) { return lineShort(l) > 0; }); }
 
   /* ---------- stock ledger ---------- */
   function onHand(moves, branch) {
@@ -292,7 +358,8 @@
     itemLabel: itemLabel, sellable: sellable, cartTotals: cartTotals, settle: settle, usageFor: usageFor, saleMoves: saleMoves,
     onHand: onHand, dailySheet: dailySheet, unitCosts: unitCosts, stockValue: stockValue, lowStock: lowStock, liveSales: liveSales,
     saleCogs: saleCogs, summary: summary, shiftCash: shiftCash, QA_KINDS: QA_KINDS, DAILY_REQUIRED: DAILY_REQUIRED, qaResult: qaResult,
-    csv: csv, receiptText: receiptText, cardBalance: cardBalance, canRedeem: canRedeem
+    csv: csv, receiptText: receiptText, cardBalance: cardBalance, canRedeem: canRedeem,
+    sellState: sellState, PO_ROLES: PO_ROLES, PO_FLOW: PO_FLOW, PO_LABEL: PO_LABEL, poBlock: poBlock, poCan: poCan, poAudience: poAudience, branchRoles: branchRoles, poTotals: poTotals, poShort: poShort, lineShort: lineShort
   };
   if (typeof module !== "undefined" && module.exports) module.exports = api; else root.SS = api;
 })(typeof globalThis !== "undefined" ? globalThis : this);
