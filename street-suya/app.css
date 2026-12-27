@@ -323,5 +323,9 @@ tr.short td{background:#FFF1F2}
 .eb-img{width:84px;height:64px;border-radius:12px;flex:none;background:#2a1a14 center/cover;box-shadow:0 4px 12px rgba(0,0,0,.18)}
 .hero-gate #authf{max-width:none!important}
 .empty-cart h3{color:var(--ink);margin-bottom:4px}
-/* scrim behind the hero title so the kicker/title stay readable over bright bokeh */
-.hero-gate .gs-top{margin:-18px 0 0 -22px;padding:18px 22px 22px;border-radius:22px;max-width:520px;background:radial-gradient(ellipse 90% 85% at 30% 55%,rgba(10,6,5,.78) 0,rgba(10,6,5,.55) 55%,rgba(10,6,5,0) 100%)}
+/* v1.3.1: keep the hero title readable over bright bokeh: darker band behind the title + glyph glow (no visible box) */
+.hero-gate::after{background:
+  linear-gradient(90deg,rgba(10,6,5,.66) 0,rgba(10,6,5,.30) 30%,rgba(10,6,5,.55) 52%,rgba(10,6,5,.88) 70%,rgba(10,6,5,.94) 100%),
+  linear-gradient(180deg,rgba(10,6,5,.80) 0,rgba(10,6,5,.50) 30%,rgba(10,6,5,.35) 47%,rgba(10,6,5,.04) 60%,rgba(10,6,5,.06) 68%,rgba(10,6,5,.9) 100%)}
+.hero-gate .gs-top{text-shadow:0 0 22px rgba(0,0,0,.95),0 0 8px rgba(0,0,0,.85),0 2px 4px rgba(0,0,0,.9)}
+.hero-gate .gs-top img,.hero-gate .gs-tag{text-shadow:none}
