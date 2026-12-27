@@ -323,3 +323,5 @@ tr.short td{background:#FFF1F2}
 .eb-img{width:84px;height:64px;border-radius:12px;flex:none;background:#2a1a14 center/cover;box-shadow:0 4px 12px rgba(0,0,0,.18)}
 .hero-gate #authf{max-width:none!important}
 .empty-cart h3{color:var(--ink);margin-bottom:4px}
+/* scrim behind the hero title so the kicker/title stay readable over bright bokeh */
+.hero-gate .gs-top{margin:-18px 0 0 -22px;padding:18px 22px 22px;border-radius:22px;max-width:520px;background:radial-gradient(ellipse 90% 85% at 30% 55%,rgba(10,6,5,.78) 0,rgba(10,6,5,.55) 55%,rgba(10,6,5,0) 100%)}
