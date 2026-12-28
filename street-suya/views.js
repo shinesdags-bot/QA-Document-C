@@ -242,11 +242,30 @@
   /* ======================= PURCHASES: purchase list → approval → purchase → QA → inventory ======================= */
   var PO_NEXT = { draft: "draft", pending_approval: "approve", approved: "purchase", purchased: "qa", qa_passed: "stock" };
   var PO_WHO = { draft: "Purchaser (review & raise)", approve: "Accountant / Manager", purchase: "Purchaser", qa: "QA Manager", stock: "Inventory Officer" };
-  var PO_BTN = { draft: "Review & raise", approve: "Approve / reject", purchase: "Record purchase", qa: "QA check", stock: "Confirm into stock" };
+  var PO_BTN = { draft: "Review & raise", approve: "Approve / reject", purchase: "Record purchase", qa: "QA check", stock: "Confirm into stock", disburse: "Disburse funds", settle: "Settle money" };
   var PO_CHIP = { draft: "black", pending_approval: "amber", approved: "blue", declined: "red", purchased: "blue", qa_passed: "yellow", qa_failed: "red", stocked: "green", cancelled: "" };
   function poChip(s) { return '<span class="chip ' + (PO_CHIP[s] || "") + '">' + esc(SS.PO_LABEL[s] || String(s || "").replace(/_/g, " ")) + "</span>"; }
-  function myStep(p) { var step = PO_NEXT[p.status]; return step && SS.poCan(step, S.actor, p) ? step : null; }
-  function poVisible(p, b) { return p.branch_id === b || (role() === "qa_manager" && p.status === "purchased"); }
+  /* v1.6 money step for me: the QA Manager disburses / settles; Accountant & Admin only when there is no active QA Manager (fallback) */
+  function hasQaMgr() { return all("members", function (m) { return m.role === "qa_manager" && m.status === "active" && !m.deleted; }).length > 0; }
+  function fundStep(p) {
+    if (!S.actor || SS.FUND_ROLES.indexOf(role()) < 0 || (role() !== "qa_manager" && hasQaMgr())) return null;
+    var f = SS.poFunds(p);
+    if (p.status === "approved" && !p.disbursed_at) return SS.fundCan("disburse", S.actor, p) ? "disburse" : null;
+    if (p.disbursed_at && f.spent != null && (f.change_due > 0 || f.overspend > 0) && ["declined", "cancelled"].indexOf(p.status) < 0) return "settle";
+    return null;
+  }
+  function myStep(p) { var step = PO_NEXT[p.status]; return step && SS.poCan(step, S.actor, p) ? step : fundStep(p); }
+  function poVisible(p, b) { return p.branch_id === b || role() === "qa_manager"; }
+  function fundChip(p) {
+    var f = SS.poFunds(p);
+    if (p.disbursed_at) {
+      if (f.spent != null && f.overspend > 0) return ' <span class="chip red">overspent ' + N(f.overspend) + "</span>";
+      if (f.spent != null && f.change_due > 0) return ' <span class="chip amber">change due ' + N(f.change_due) + "</span>";
+      return ' <span class="chip green">' + (f.settled ? "money settled" : N(f.given) + " disbursed") + "</span>";
+    }
+    return p.status === "approved" ? ' <span class="chip amber">awaiting funds</span>' : "";
+  }
+  function roleName(id) { var m = get("members", id); return m ? (U.ROLE_LABEL[m.role] || m.role) : ""; }
   function poItems(p) { return (p.lines || []).map(function (l) { var u = U.ing(l.ingredient_id); return SS.qtyFmt(l.actual_qty != null ? l.actual_qty : l.qty, u.unit) + " " + u.name; }).join(", "); }
   function purchases(main) {
     var b = S.branch, tab = vs("poTab", "lists"), f = S.viewState.poF;
@@ -272,7 +291,7 @@
       '<div class="card"><table class="t"><tr><th>List</th><th>Raised</th><th>Supplier</th><th>Items</th><th class="num">Estimate</th><th class="num">Actual</th><th>Status</th><th>Next</th><th></th></tr>' + (list.length ? list.map(function (p) {
         var sup = get("suppliers", p.supplier_id) || {}, step = PO_NEXT[p.status], me = myStep(p);
         return '<tr class="' + (p.shortfall ? "short" : "") + '"><td><b>' + esc(p.number) + "</b>" + (p.branch_id !== b ? ' <span class="chip">' + esc(bname(p.branch_id)) + "</span>" : "") + '</td><td class="small">' + U.fmtDT(p.raised_at || p.created_at) + "<br>" + esc(U.memberName(p.created_by)) + "</td><td>" + esc(sup.name || "") + '</td><td class="small">' + esc(poItems(p)) +
-          '</td><td class="num">' + N(p.total) + '</td><td class="num">' + (p.actual_total != null ? N(p.actual_total) : "—") + "</td><td>" + poChip(p.status) + (p.shortfall ? ' <span class="chip red">short</span>' : "") + '</td><td class="small">' + (step ? (me ? "<b>You</b>" : esc(PO_WHO[step])) : "—") +
+          '</td><td class="num">' + N(p.total) + '</td><td class="num">' + (p.actual_total != null ? N(p.actual_total) : "—") + "</td><td>" + poChip(p.status) + (p.shortfall ? ' <span class="chip red">short</span>' : "") + fundChip(p) + '</td><td class="small">' + (me ? "<b>You</b>" : step ? esc(step === "purchase" && !p.disbursed_at ? "QA Manager (funds) → Purchaser" : PO_WHO[step]) : "—") +
           '</td><td><button class="btn sm' + (me ? " red" : "") + '" data-act="po-open" data-id="' + p.id + '">' + (me ? PO_BTN[me] : "Open") + "</button></td></tr>"; }).join("") : '<tr><td colspan="9" class="muted">' + (g[0] === "todo" ? "Nothing waits for you." : "No purchase lists here yet.") + "</td></tr>") + "</table></div>";
   }
   ACT["po-filter"] = function (el) { S.viewState.poF = el.getAttribute("data-v"); rerender(); };
@@ -285,23 +304,59 @@
     var def = all("suppliers", function (s) { return s.is_default_meat; })[0];
     poEdit({ id: SS.uuid(), branch_id: S.branch, number: U.nextNumber("PL"), supplier_id: def ? def.id : null, status: "pending_approval", lines: [], total: 0, created_by: S.actor.id }, true);
   };
+  /* v1.6: stock items grouped by category (Raw materials first) for the purchase-list line selects */
+  function ingOptsCat(sel) {
+    var ings = all("ingredients", function (i) { return i.active !== false || i.id === sel; });
+    return SS.STOCK_CATS.map(function (c) {
+      var l = ings.filter(function (i) { return SS.ingCategory(i) === c; }).sort(function (a, b) { return a.name < b.name ? -1 : 1; });
+      return l.length ? '<optgroup label="' + esc(c) + '">' + l.map(function (i) { return '<option value="' + i.id + '"' + (i.id === sel ? " selected" : "") + ">" + esc(i.name) + " (" + esc(i.unit) + ")</option>"; }).join("") + "</optgroup>" : "";
+    }).join("");
+  }
   function poEdit(p, isNew) {
     var lines = (p.lines || []).map(function (l) { return { ingredient_id: l.ingredient_id, qty: l.qty, est_cost: l.est_cost == null ? "" : l.est_cost }; });
-    if (!lines.length) lines.push({ ingredient_id: "ing-beef", qty: "", est_cost: "" });
+    if (!lines.length) lines.push({ ingredient_id: "ing-beef", qty: "", est_cost: "", blank: true });
+    var canNewRaw = SS.RULES.rawmat_new.indexOf(role()) >= 0, rmOnly = ["purchaser"].indexOf(role()) >= 0;
+    var picker = '<div class="card mt8 po-picker"><div class="row" style="gap:8px;flex-wrap:wrap"><b>Add items</b><select class="in sm" id="pcat" style="width:auto"><option value="">All categories</option>' +
+      SS.STOCK_CATS.map(function (c) { return '<option value="' + esc(c) + '">' + esc(c) + "</option>"; }).join("") + '</select><input class="in sm" id="psearch" placeholder="Search stock items… (e.g. sugar, yaji, cabbage)" style="flex:1;min-width:220px">' +
+      (canNewRaw ? '<button class="btn sm" id="pnew" type="button">+ New raw material</button>' : "") + '</div><div id="pres" class="pick-res mt8"></div>' +
+      (canNewRaw ? '<div id="rmform" class="mt8" style="display:none"><div class="grid4"><label class="f">Name<input class="in" id="rmname" maxlength="80" placeholder="e.g. Garlic"></label><label class="f">Unit<select class="in" id="rmunit">' + UNITS.map(function (u) { return "<option" + (u === "kg" ? " selected" : "") + ">" + u + "</option>"; }).join("") + '</select></label><label class="f">Category<select class="in" id="rmcat"' + (rmOnly ? " disabled" : "") + ">" + SS.STOCK_CATS.map(function (c) { return "<option" + (c === "Raw materials" ? " selected" : "") + ">" + esc(c) + "</option>"; }).join("") + '</select></label><div class="f" style="justify-content:flex-end"><button class="btn red" id="rmok" type="button">Create &amp; add</button></div></div><div class="small muted">Creates the stock item for both branches (logged in the menu change log). It enters stock only through this purchase flow.</div></div>' : "") + "</div>";
     var o = U.modal((isNew ? "Raise purchase list " : "Edit purchase list ") + esc(p.number) + " — " + esc(bname(p.branch_id)),
       '<div class="grid2"><label class="f">Supplier<select class="in" id="ps">' + all("suppliers").map(function (s) { return '<option value="' + s.id + '"' + (s.id === p.supplier_id ? " selected" : "") + ">" + esc(s.name) + "</option>"; }).join("") +
-      '</select></label><label class="f">Needed by<input class="in" id="pd" type="date" value="' + (p.expected_date || U.today()) + '"></label></div><div id="pl" class="mt"></div><button class="btn sm mt8" id="padd">+ Item</button><div class="mt right" style="font-size:20px;font-weight:850" id="ptot"></div>' +
+      '</select></label><label class="f">Needed by<input class="in" id="pd" type="date" value="' + (p.expected_date || U.today()) + '"></label></div>' + picker + '<div id="pl" class="mt"></div><button class="btn sm mt8" id="padd">+ Item</button><div class="mt right" style="font-size:20px;font-weight:850" id="ptot"></div>' +
       '<label class="f mt">Note<input class="in" id="pn" value="' + esc(p.note || "") + '" placeholder="Why, for what, any brand…"></label><div class="small muted mt8">Sends an alert to the CEO, Accountant, Admin, QA Manager and the ' + esc(bname(p.branch_id)) + " Manager. Nothing is bought until an Accountant or Manager approves.</div>",
       '<button class="btn" data-act="close-modal">Cancel</button><button class="btn red" id="pok">' + (isNew ? "Raise list for approval" : "Save changes") + "</button>", "wide");
     function draw() {
       $("#pl", o).innerHTML = '<table class="t"><tr><th>Item</th><th class="num">Quantity</th><th class="num">Est. unit cost (₦)</th><th class="num">Est. line</th><th></th></tr>' + lines.map(function (l, i) {
-        return '<tr><td><select class="in sm" data-i="' + i + '" data-k="ingredient_id">' + ingOpts(l.ingredient_id) + '</select></td><td class="num"><input class="in sm" style="width:110px" type="number" min="0" step="any" data-i="' + i + '" data-k="qty" value="' + l.qty + '"></td><td class="num"><input class="in sm" style="width:130px" type="number" min="0" step="any" data-i="' + i + '" data-k="est_cost" value="' + l.est_cost + '"></td><td class="num" id="plt' + i + '">' + N((+l.qty || 0) * (+l.est_cost || 0)) + '</td><td><button class="btn sm" data-rm="' + i + '">✕</button></td></tr>'; }).join("") + "</table>";
+        return '<tr><td><select class="in sm" data-i="' + i + '" data-k="ingredient_id">' + ingOptsCat(l.ingredient_id) + '</select> <span class="chip small">' + esc(SS.ingCategory(U.ing(l.ingredient_id))) + '</span></td><td class="num"><input class="in sm" style="width:110px" type="number" min="0" step="any" data-i="' + i + '" data-k="qty" value="' + l.qty + '"></td><td class="num"><input class="in sm" style="width:130px" type="number" min="0" step="any" data-i="' + i + '" data-k="est_cost" value="' + l.est_cost + '"></td><td class="num" id="plt' + i + '">' + N((+l.qty || 0) * (+l.est_cost || 0)) + '</td><td><button class="btn sm" data-rm="' + i + '">✕</button></td></tr>'; }).join("") + "</table>";
       sums();
       // update totals in place (no redraw while typing, so focus never jumps)
-      $$("[data-k]", o).forEach(function (e) { e.oninput = e.onchange = function () { var i = +e.getAttribute("data-i"), l = lines[i], k = e.getAttribute("data-k"); l[k] = k === "ingredient_id" ? e.value : (e.value === "" ? "" : +e.value); if ($("#plt" + i, o)) $("#plt" + i, o).textContent = N((+l.qty || 0) * (+l.est_cost || 0)); sums(); }; });
+      $$("#pl [data-k]", o).forEach(function (e) { e.oninput = e.onchange = function () { var i = +e.getAttribute("data-i"), l = lines[i], k = e.getAttribute("data-k"); l[k] = k === "ingredient_id" ? e.value : (e.value === "" ? "" : +e.value); delete l.blank; if (k === "ingredient_id") draw(); if ($("#plt" + i, o)) $("#plt" + i, o).textContent = N((+l.qty || 0) * (+l.est_cost || 0)); sums(); }; });
       $$("[data-rm]", o).forEach(function (e) { e.onclick = function () { lines.splice(+e.getAttribute("data-rm"), 1); draw(); }; });
     }
     function sums() { $("#ptot", o).textContent = "Estimate " + N(lines.reduce(function (a, l) { return a + (+l.qty || 0) * (+l.est_cost || 0); }, 0)); }
+    function addLine(id) {
+      var have = lines.filter(function (l) { return l.ingredient_id === id && !l.blank; })[0];
+      if (!have) { if (lines.length === 1 && lines[0].blank && lines[0].qty === "") lines[0] = { ingredient_id: id, qty: "", est_cost: "" }; else lines.push({ ingredient_id: id, qty: "", est_cost: "" }); }
+      draw(); var i = lines.map(function (l) { return l.ingredient_id; }).indexOf(id); var q = $('#pl input[data-i="' + i + '"][data-k=qty]', o); if (q) q.focus();
+    }
+    function results() {
+      var c = U.val("#pcat", o), term = String(U.val("#psearch", o) || "").trim().toLowerCase();
+      var l = all("ingredients", function (i) { return i.active !== false && !i.deleted && (!c || SS.ingCategory(i) === c) && (!term || i.name.toLowerCase().indexOf(term) >= 0); }).sort(function (a, b) { return a.name < b.name ? -1 : 1; });
+      $("#pres", o).innerHTML = l.length ? l.slice(0, 40).map(function (i) { return '<button type="button" class="btn sm pick" data-pick="' + i.id + '">' + esc(i.name) + ' <span class="muted">' + esc(i.unit) + "</span></button>"; }).join(" ") + (l.length > 40 ? ' <span class="small muted">+' + (l.length - 40) + " more: search</span>" : "")
+        : '<span class="small muted">No stock item matches.' + (canNewRaw ? " Add it with “+ New raw material”." : "") + "</span>";
+      $$("[data-pick]", o).forEach(function (e) { e.onclick = function () { addLine(e.getAttribute("data-pick")); }; });
+    }
+    $("#pcat", o).onchange = results; $("#psearch", o).oninput = results; results();
+    if ($("#pnew", o)) $("#pnew", o).onclick = function () { var f = $("#rmform", o); f.style.display = f.style.display === "none" ? "block" : "none"; if (f.style.display === "block") { $("#rmname", o).value = U.val("#psearch", o) || ""; $("#rmname", o).focus(); } };
+    if ($("#rmok", o)) $("#rmok", o).onclick = async function () {
+      var n = U.val("#rmname", o).trim().replace(/\s+/g, " "), unit = U.val("#rmunit", o), cat = rmOnly ? "Raw materials" : U.val("#rmcat", o);
+      if (!n) return U.toast("Give the raw material a name.", "err");
+      var dup = SS.dupStockName(all("ingredients"), n);
+      if (dup) { U.toast("“" + dup.name + "” already exists: added it to the list.", "err"); addLine(dup.id); return; }
+      var row = { id: "ing-" + SS.uuid().slice(0, 8), name: n, unit: unit, kind: "raw", category: cat, cost: null, active: true, sort: 300, needs_review: false, deleted: false };
+      await W([{ table: "ingredients", row: row }, act("menu", "New raw material: " + n + " (" + unit + ", " + cat + ") added from purchase list " + p.number, row.id, p.branch_id)]);
+      $("#rmform", o).style.display = "none"; $("#rmname", o).value = ""; U.toast("Added “" + n + "” to stock items.", "ok"); results(); addLine(row.id);
+    };
     draw(); $("#padd", o).onclick = function () { lines.push({ ingredient_id: "ing-beef", qty: "", est_cost: "" }); draw(); };
     $("#pok", o).onclick = async function () {
       var merged = {}, order = [];
@@ -362,6 +417,13 @@
     var hist = [];
     hist.push("Raised by <b>" + who(p.created_by) + "</b> " + U.fmtDT(p.raised_at || p.created_at));
     if (p.approval_at) hist.push((p.status === "declined" ? '<span class="down">Rejected</span>' : "Approved") + " by <b>" + who(p.approval_by) + "</b> " + U.fmtDT(p.approval_at) + (p.approval_reason ? " · “" + esc(p.approval_reason) + "”" : ""));
+    (p.funds || []).forEach(function (x) {
+      var by = "<b>" + esc(x.by_name || U.memberName(x.by)) + "</b> (" + esc(x.by_role || roleName(x.by)) + ")";
+      if (x.kind === "disburse") hist.push('<span class="fund-line">Disbursed ' + N(x.amount) + " by " + by + " at " + U.fmtDT(x.at) + " · " + esc(SS.METHOD_LABEL[x.method] || x.method) + " to <b>" + esc(x.to_name || U.memberName(x.to)) + "</b>" + (x.note ? " · “" + esc(x.note) + "”" : "") + "</span>");
+      else if (x.kind === "topup") hist.push("Top-up " + N(x.amount) + " by " + by + " at " + U.fmtDT(x.at) + " · " + esc(SS.METHOD_LABEL[x.method] || x.method) + " to <b>" + esc(x.to_name || U.memberName(x.to)) + "</b>" + (x.note ? " · “" + esc(x.note) + "”" : ""));
+      else if (x.kind === "change_returned") hist.push("Change returned " + N(x.amount) + " · confirmed by " + by + " at " + U.fmtDT(x.at) + (x.note ? " · “" + esc(x.note) + "”" : ""));
+    });
+    if (p.disbursed_at && !(p.funds || []).length) hist.push('<span class="fund-line">Disbursed ' + N(p.disbursed_amount) + " by <b>" + who(p.disbursed_by) + "</b> (" + esc(roleName(p.disbursed_by)) + ") at " + U.fmtDT(p.disbursed_at) + " to <b>" + who(p.disbursed_to) + "</b></span>");
     if (p.purchased_at) hist.push("Bought by <b>" + who(p.purchased_by) + "</b> " + U.fmtDT(p.purchased_at) + " · " + N(p.actual_total));
     if (p.qa_at) hist.push("QA " + (p.status === "qa_failed" ? '<span class="down">failed</span>' : "passed") + " by <b>" + who(p.qa_by) + "</b> " + U.fmtDT(p.qa_at) + (p.ncr_id ? ' · <span class="chip red">NCR raised</span>' : ""));
     if (p.stocked_at) hist.push("Confirmed into stock by <b>" + who(p.stocked_by) + "</b> " + U.fmtDT(p.stocked_at) + (p.shortfall ? ' · <span class="chip red">received less than bought</span>' : ""));
@@ -373,9 +435,10 @@
       (p.note ? '<p class="small"><b>Note:</b> ' + esc(p.note) + "</p>" : "") +
       '<ul class="list-plain small mt8">' + hist.map(function (h) { return "<li>" + h + "</li>"; }).join("") + "</ul>" +
       (p.receipt_photo ? '<div class="mt8"><div class="small muted">Receipt</div><a href="' + p.receipt_photo + '" target="_blank" rel="noopener"><img class="receipt-ph" src="' + p.receipt_photo + '" alt="Receipt photo"></a></div>' : "") +
+      fundsCard(p) +
       (step === "approve" ? '<div class="card mt"><h3>✅ Your decision</h3><label class="f">Reason (required to reject)<textarea class="in" id="apr" rows="2" placeholder="e.g. approved for the weekend / buy next week"></textarea></label></div>' : "") +
       (p.status === "pending_approval" && p.created_by === S.actor.id ? '<div class="banner blue mt">Waiting for an Accountant or Manager. You cannot approve your own list.</div>' : "") +
-      (step === "purchase" ? '<div class="card mt"><h3>🧾 Purchase made</h3><div class="small muted">Enter what was actually bought and paid. Put 0 for anything not bought.</div><label class="f mt8">Receipt photo (optional)<input class="in" type="file" accept="image/*" capture="environment" id="rph"></label><img id="rphv" class="receipt-ph mt8" style="display:none" alt=""></div>' : "") +
+      (step === "purchase" ? '<div class="card mt"><h3>🧾 Purchase made</h3><div class="small muted">Enter what was actually bought and paid. Put 0 for anything not bought.</div>' + (p.disbursed_at ? '<div class="banner blue mt8" id="fbal"></div>' : '<div class="banner amber mt8">No purchase money has been recorded as disbursed for this list yet.</div>') + '<label class="f mt8">Receipt photo (optional)<input class="in" type="file" accept="image/*" capture="environment" id="rph"></label><img id="rphv" class="receipt-ph mt8" style="display:none" alt=""></div>' : "") +
       (step === "qa" ? '<div class="card mt"><h3>🚚 Receiving QA check (Street Suya QA)</h3><div class="grid4"><label class="f">Storage<select class="in" id="qs"><option value="chilled">Chilled (≤ 5 °C)</option><option value="frozen">Frozen (≤ −15 °C)</option><option value="ambient">Ambient</option></select></label><label class="f">Temperature (°C)<input class="in" id="qt" type="number" step="0.1"></label>' +
         '<label class="f">Packaging intact<select class="in" id="qp"><option value="1">Yes</option><option value="0">No</option></select></label><label class="f">In date / smell OK<select class="in" id="qd"><option value="1">Yes</option><option value="0">No</option></select></label></div><div class="small muted mt8">Passed goods then wait for the Inventory Officer to confirm them into ' + esc(bname(p.branch_id)) + " stock. Anything rejected raises a non-conformance.</div></div>" : "") +
       (step === "stock" ? '<div class="banner blue mt">Count what is physically in the store. Only these quantities enter ' + esc(bname(p.branch_id)) + ' stock (and make direct-sale items sellable). <span id="shortw"></span></div>' : "");
@@ -385,10 +448,11 @@
       (step === "qa" ? '<button class="btn" id="poqf" style="color:var(--red-d)">Fail QA (reject all)</button><button class="btn green" id="poqp">Pass QA</button>' : "") +
       (step === "stock" ? '<button class="btn green" id="postk">Approve into stock</button>' : "");
     var o = U.modal("Purchase list " + esc(p.number), body, foot, "wide");
+    fundsWire(p, o);
     // mark this list's alerts read for me
     U.markRead(U.myAlerts().filter(function (a) { return a.ref_id === p.id && !a.read_at; }).map(function (a) { return a.id; }));
     var me = S.actor.full_name || "Staff", aud = function () { return SS.poAudience(all("members"), p.branch_id, S.actor.id); };
-    async function save(np, alerts) { await W([{ table: "purchase_orders", row: np }].concat(alerts || [])); U.closeModal(); rerender(); }
+    async function save(np, alerts) { np = Object.assign({}, np); delete np.fund_op; await W([{ table: "purchase_orders", row: np }].concat(alerts || [])); U.closeModal(); rerender(); }
     if ($("#poedit", o)) $("#poedit", o).onclick = function () { poEdit(p, false); };
     if ($("#pocan", o)) $("#pocan", o).onclick = async function () { if (!confirm("Cancel purchase list " + p.number + "?")) return;
       await save(Object.assign({}, p, { status: "cancelled", cancelled_by: S.actor.id, cancelled_at: U.nowIso() }), U.alertRows(aud().concat([p.created_by]), p, "cancelled", "Purchase list " + p.number + " cancelled", me + " cancelled " + p.number)); U.toast("Cancelled.", "ok"); };
@@ -396,7 +460,8 @@
       var reason = U.val("#apr", o).trim();
       if (!ok && reason.length < 3) { U.toast("Give a reason for rejecting.", "err"); $("#apr", o).focus(); return; }
       save(Object.assign({}, p, { status: ok ? "approved" : "declined", approval_by: S.actor.id, approval_at: U.nowIso(), approval_reason: reason }),
-        U.alertRows(aud().concat([p.created_by]), p, "decision", "Purchase list " + p.number + (ok ? " approved" : " rejected"), me + (ok ? " approved " : " rejected ") + p.number + (reason ? ": " + reason : "")))
+        U.alertRows(aud().concat([p.created_by]), p, "decision", "Purchase list " + p.number + (ok ? " approved" : " rejected"), me + (ok ? " approved " : " rejected ") + p.number + (reason ? ": " + reason : ""))
+          .concat(ok ? U.alertRows(SS.fundAudience(all("members"), S.actor.id), p, "disburse", "Ready to disburse: " + p.number, me + " approved " + p.number + " for " + bname(p.branch_id) + " · est. " + N(p.total) + ". Give the purchase money to the Purchaser.") : []))
         .then(function () { U.toast(ok ? "Approved. The purchaser has been told." : "Rejected. The purchaser has been told.", ok ? "ok" : "err"); });
     }
     if ($("#poapr", o)) $("#poapr", o).onclick = function () { decide(true); };
@@ -404,7 +469,8 @@
     var photo = null;
     if ($("#rph", o)) $("#rph", o).onchange = async function () { var fl = this.files && this.files[0]; if (!fl) return; try { photo = await compressPhoto(fl); $("#rphv", o).src = photo; $("#rphv", o).style.display = "block"; } catch (e) { U.toast(e.message, "err"); } };
     if ($("#pobuy", o)) {
-      var upd = function () { $("#acttot", o).textContent = N(p.lines.reduce(function (a, l, i) { return a + (+U.val("#aq" + i, o) || 0) * (+U.val("#ac" + i, o) || 0); }, 0)); };
+      var upd = function () { var tt = p.lines.reduce(function (a, l, i) { return a + (+U.val("#aq" + i, o) || 0) * (+U.val("#ac" + i, o) || 0); }, 0); $("#acttot", o).textContent = N(tt);
+        var fb = $("#fbal", o); if (fb) { var f = SS.poFunds(Object.assign({}, p, { actual_total: tt })); fb.innerHTML = "Money given " + N(f.given) + " − spent " + N(tt) + " = " + (f.overspend > 0 ? '<b class="down">overspent ' + N(f.overspend) + "</b> (the QA Manager records a top-up)" : "<b>change to return " + N(f.change_due) + "</b>"); } };
       $$("[id^=aq],[id^=ac]", o).forEach(function (e) { e.oninput = upd; }); upd();
       $("#pobuy", o).onclick = async function () {
         var ls = p.lines.map(function (l, i) { return Object.assign({}, l, { actual_qty: Math.max(0, +U.val("#aq" + i, o) || 0), actual_cost: U.val("#ac" + i, o) === "" ? null : Math.max(0, +U.val("#ac" + i, o)) }); });
@@ -448,6 +514,66 @@
         await W(ch); U.closeModal(); U.toast(short ? "In stock — shortfall flagged." : "In stock. Direct-sale items are sellable now.", short ? "err" : "ok"); rerender();
       };
     }
+  }
+  /* ---------- v1.6 purchase money: disburse → (top-up) → change returned (server: suya._push_po_funds) ---------- */
+  function lagosLocalNow() { return new Date(Date.now() + 3600e3).toISOString().slice(0, 16); }
+  function fromLagosLocal(v) { if (!v) return U.nowIso(); var d = new Date(v + ":00+01:00"); return isNaN(d) ? U.nowIso() : d.toISOString(); }
+  function receivers(p) {
+    return all("members", function (m) { return m.status === "active" && !m.deleted && m.id !== S.actor.id && (U.isFull(m) || (m.branches || []).indexOf(p.branch_id) >= 0); })
+      .sort(function (a, b) { var r = function (m) { return m.id === p.created_by ? 0 : m.role === "purchaser" ? 1 : m.role === "manager" ? 2 : 3; }; return r(a) - r(b) || ((a.full_name || "") < (b.full_name || "") ? -1 : 1); });
+  }
+  function fundsCard(p) {
+    if (["draft", "pending_approval", "declined"].indexOf(p.status) >= 0) return "";
+    if (p.status === "cancelled" && !p.disbursed_at) return "";
+    var f = SS.poFunds(p), canD = SS.fundCan("disburse", S.actor, p), canT = SS.fundCan("topup", S.actor, p), canC = SS.fundCan("change_returned", S.actor, p);
+    var mine = SS.FUND_ROLES.indexOf(role()) >= 0;
+    if (!p.disbursed_at && !canD) return p.status === "approved" ? '<div class="banner amber mt" id="fundwait">💵 Waiting for the QA Manager to disburse the purchase money.</div>' : "";
+    var h = '<div class="card mt funds-card"><h3>💵 Purchase money</h3>';
+    if (p.disbursed_at) {
+      h += '<div class="grid4 mb">' + kpi("Disbursed", N(p.disbursed_amount), esc(U.memberName(p.disbursed_by)) + " (" + esc(roleName(p.disbursed_by)) + ")", "#0EA5E9") + kpi("Top-ups", N(p.topup_total || 0), "", "#7C3AED") +
+        kpi("Actually spent", f.spent == null ? "—" : N(f.spent), f.spent == null ? "not bought yet" : "from the purchase", "var(--red)") +
+        (f.spent == null ? kpi("Balance", "—", "after the purchase", "#64748B") : f.overspend > 0 ? kpi("Overspent", N(f.overspend), "record a top-up", "var(--red)") :
+          kpi("Change to return", N(f.change_due), f.settled ? "settled ✓" : f.returned ? N(f.returned) + " returned so far" : "", f.change_due > 0 ? "#EA580C" : "var(--green)")) + "</div>" +
+        '<div class="small" id="fundline">Disbursed <b>' + N(p.disbursed_amount) + "</b> by <b>" + esc(U.memberName(p.disbursed_by)) + "</b> (" + esc(roleName(p.disbursed_by)) + ") at " + U.fmtDT(p.disbursed_at) + " · " +
+        esc(SS.METHOD_LABEL[p.disburse_method] || p.disburse_method || "") + " to <b>" + esc(U.memberName(p.disbursed_to)) + "</b>" +
+        (f.spent != null ? '<br><span id="fundbal">Given ' + N(f.given) + " − spent " + N(f.spent) + " = " + (f.overspend > 0 ? '<b class="down">overspent ' + N(f.overspend) + "</b>" : "change " + N(Math.max(f.balance, 0)) + (f.returned ? " · returned " + N(f.returned) : "") + (f.settled ? ' · <b class="up">settled ✓</b>' : "")) + "</span>" : "") + "</div>";
+    } else h += '<div class="small muted">Approved · nothing disbursed yet. Record the cash or transfer you give the Purchaser for this list.</div>';
+    var form = function (kind, title, amt, withTo, btn) {
+      return '<div class="fund-form mt8" data-kind="' + kind + '"><b>' + title + '</b><div class="grid4 mt8"><label class="f">Amount (₦)<input class="in" type="number" min="0" step="any" id="fa-' + kind + '" value="' + (amt || "") + '"></label>' +
+        '<label class="f">Method<select class="in" id="fm-' + kind + '"><option value="cash">Cash</option><option value="transfer">Transfer</option></select></label>' +
+        '<label class="f">Date &amp; time<input class="in" type="datetime-local" id="ft-' + kind + '" value="' + lagosLocalNow() + '"></label>' +
+        (withTo ? '<label class="f">Received by<select class="in" id="fw-' + kind + '">' + receivers(p).map(function (m) { return '<option value="' + m.id + '">' + esc(m.full_name || m.email) + " · " + esc(U.ROLE_LABEL[m.role] || m.role) + "</option>"; }).join("") + "</select></label>" : "") +
+        '</div><label class="f mt8">Note (optional)<input class="in" id="fn-' + kind + '" maxlength="300" placeholder="e.g. cash from the safe, transfer ref…"></label><div class="right mt8"><button class="btn ' + (kind === "disburse" ? "red" : "") + '" id="fgo-' + kind + '">' + btn + "</button></div></div>";
+    };
+    if (canD) h += form("disburse", "Disburse funds", p.total, true, "Disburse funds");
+    if (canC) h += form("change_returned", "Confirm change returned", f.change_due, false, "Change returned");
+    if (canT && f.spent != null && f.overspend > 0) h += form("topup", "Record a top-up (overspent " + N(f.overspend) + ")", f.overspend, true, "Record top-up");
+    else if (canT && !f.settled) h += '<div class="right mt8"><button class="btn sm" id="ftopshow">+ Top-up</button></div><div id="ftopbox" style="display:none">' + form("topup", "Record a top-up", "", true, "Record top-up") + "</div>";
+    if (mine && !p.disbursed_at && !canD) h += '<div class="small muted mt8">' + esc(SS.fundBlock("disburse", S.actor, p) || "") + "</div>";
+    return h + "</div>";
+  }
+  function fundsWire(p, o) {
+    if ($("#ftopshow", o)) $("#ftopshow", o).onclick = function () { $("#ftopbox", o).style.display = "block"; this.style.display = "none"; };
+    ["disburse", "topup", "change_returned"].forEach(function (kind) {
+      var b = $("#fgo-" + kind, o); if (!b) return;
+      b.onclick = async function () {
+        var amt = +U.val("#fa-" + kind, o), to = kind === "change_returned" ? null : U.val("#fw-" + kind, o), at = fromLagosLocal(U.val("#ft-" + kind, o));
+        var why = SS.fundBlock(kind, S.actor, p, kind === "change_returned" ? null : (to || ""), amt); if (why) return U.toast(why, "err");
+        if (new Date(at) > new Date(Date.now() + 600e3)) return U.toast("The time cannot be in the future.", "err");
+        var tom = to ? get("members", to) : null, fid = SS.uuid(), me = S.actor.full_name || "Staff", rl = U.ROLE_LABEL[role()] || role();
+        var op = { id: fid, kind: kind, amount: amt, method: U.val("#fm-" + kind, o), at: at, to: to, to_name: tom ? (tom.full_name || tom.email) : null, note: U.val("#fn-" + kind, o).trim(), by: S.actor.id, by_name: me, by_role: rl };
+        var np = Object.assign({}, p, { fund_op: op, funds: (p.funds || []).concat([op]) });
+        if (kind === "disburse") Object.assign(np, { disbursed_amount: amt, disburse_method: op.method, disbursed_at: at, disbursed_by: S.actor.id, disbursed_to: to, disburse_note: op.note });
+        if (kind === "topup") np.topup_total = SS.round((+p.topup_total || 0) + amt);
+        if (kind === "change_returned") np.change_returned = SS.round((+p.change_returned || 0) + amt);
+        var nm = function (n) { return "₦" + Math.round(n).toLocaleString("en-NG"); };
+        var al = kind === "disburse" ? U.alertRows([to, p.created_by], p, "funds", "Funds disbursed for " + p.number, me + " (" + rl + ") gave " + nm(amt) + " (" + op.method + ") to " + op.to_name + " for " + p.number + ".")
+          : kind === "topup" ? U.alertRows([to], p, "topup-" + fid.slice(0, 8), "Top-up for " + p.number, me + " (" + rl + ") topped up " + nm(amt) + " for " + p.number + ".")
+          : U.alertRows([p.disbursed_to], p, "change-" + fid.slice(0, 8), "Change received for " + p.number, me + " (" + rl + ") confirmed " + nm(amt) + " change returned for " + p.number + ".");
+        await W([{ table: "purchase_orders", row: np }].concat(al));
+        U.closeModal(); U.toast(kind === "disburse" ? "Funds disbursed. " + (op.to_name || "The Purchaser") + " has been alerted." : kind === "topup" ? "Top-up recorded." : "Change returned recorded.", "ok"); rerender();
+      };
+    });
   }
   window.UI.poOpen = poOpen;
 
@@ -848,9 +974,9 @@
             '</td><td class="num">' + (lines.length ? (miss ? '<span class="muted" title="Some ingredient costs unknown">≥ </span>' : "") + N(cost) : "") + '</td><td class="num">' + (m.price != null ? N(m.price) : "—") + '</td><td class="num">' + (m.price && !miss && lines.length ? Math.round(100 * (m.price - cost) / m.price) + "%" : "") + "</td><td>" + (ed ? '<button class="btn sm" data-act="mi-edit" data-id="' + m.id + '">Edit</button>' : "") + "</td></tr>"; }).join("") + "</table></div>";
     } else if (tab === "ingredients") {
       var ings = all("ingredients").sort(function (a, b) { return ((a.active === false) - (b.active === false)) || (a.sort || 0) - (b.sort || 0); }), cc = costs();
-      main.innerHTML = head + '<div class="small muted mb">Stock items are what the stores hold: ingredients for made items and the bottles/packs sold as direct-sale items. Unit cost comes from the latest stocked purchase; until then the manual cost is used.</div><div class="card"><table class="t"><tr><th>Stock item</th><th>Unit</th><th>Kind</th><th class="num">Manual cost</th><th class="num">Cost used</th><th>Used by</th><th></th></tr>' + ings.map(function (i) {
+      main.innerHTML = head + '<div class="small muted mb">Stock items are what the stores hold: ingredients for made items and the bottles/packs sold as direct-sale items. Unit cost comes from the latest stocked purchase; until then the manual cost is used.</div><div class="card"><table class="t"><tr><th>Stock item</th><th>Unit</th><th>Category</th><th class="num">Manual cost</th><th class="num">Cost used</th><th>Used by</th><th></th></tr>' + ings.map(function (i) {
         var ub = usedBy(i.id);
-        return "<tr" + (i.active === false ? ' class="muted"' : "") + "><td><b>" + esc(i.name) + "</b>" + (i.needs_review ? ' <span class="chip amber">draft</span>' : "") + (i.active === false ? ' <span class="chip">off</span>' : "") + "</td><td>" + esc(i.unit) + '</td><td class="small">' + esc(i.kind) + '</td><td class="num">' + (i.cost != null ? N(i.cost) : "—") + '</td><td class="num">' + (cc[i.id] != null ? N(cc[i.id]) : "—") + '</td><td class="small">' + (ub.length ? esc(ub.slice(0, 3).map(SS.itemLabel).join(", ")) + (ub.length > 3 ? " +" + (ub.length - 3) : "") : '<span class="muted">—</span>') +
+        return "<tr" + (i.active === false ? ' class="muted"' : "") + "><td><b>" + esc(i.name) + "</b>" + (i.needs_review ? ' <span class="chip amber">draft</span>' : "") + (i.active === false ? ' <span class="chip">off</span>' : "") + "</td><td>" + esc(i.unit) + '</td><td class="small">' + esc(SS.ingCategory(i)) + '</td><td class="num">' + (i.cost != null ? N(i.cost) : "—") + '</td><td class="num">' + (cc[i.id] != null ? N(cc[i.id]) : "—") + '</td><td class="small">' + (ub.length ? esc(ub.slice(0, 3).map(SS.itemLabel).join(", ")) + (ub.length > 3 ? " +" + (ub.length - 3) : "") : '<span class="muted">—</span>') +
           '</td><td class="nowrap">' + (ed ? '<button class="btn sm" data-act="ing-edit" data-id="' + i.id + '">Edit</button>' : "") + "</td></tr>"; }).join("") + "</table></div>";
     } else {
       var log = all("menu_changes").sort(function (a, b) { return a.at < b.at ? 1 : -1; }).slice(0, 300);
@@ -992,15 +1118,16 @@
     var id = el.getAttribute("data-id"), i = id ? Object.assign({}, get("ingredients", id)) : { id: "ing-" + SS.uuid().slice(0, 8), name: "", unit: "kg", kind: "other", cost: null, active: true, sort: 99, needs_review: false };
     var ub = id ? usedBy(id) : [];
     var o = U.modal(id ? "Edit stock item" : "New stock item", '<div class="grid2"><label class="f">Name<input class="in" id="in" maxlength="80" value="' + esc(i.name) + '"></label><label class="f">Unit<select class="in" id="iu">' + unitOpts(i.unit) +
-      '</select></label><label class="f">Kind<input class="in" id="ik" maxlength="30" value="' + esc(i.kind || "") + '" placeholder="meat, produce, drink…"></label><label class="f">Manual cost per unit (₦)<input class="in" id="ic" type="number" min="0" step="any" value="' + (i.cost == null ? "" : i.cost) + '"></label></div>' +
+      '</select></label><label class="f">Category<select class="in" id="icat">' + SS.STOCK_CATS.map(function (c) { return "<option" + (c === SS.ingCategory(i) ? " selected" : "") + ">" + esc(c) + "</option>"; }).join("") + '</select></label><label class="f">Kind<input class="in" id="ik" maxlength="30" value="' + esc(i.kind || "") + '" placeholder="meat, produce, drink…"></label><label class="f">Manual cost per unit (₦)<input class="in" id="ic" type="number" min="0" step="any" value="' + (i.cost == null ? "" : i.cost) + '"></label></div>' +
       '<label class="row small mt"><input type="checkbox" id="ia"' + (i.active !== false ? " checked" : "") + "> Active (switch off instead of deleting — past stock moves keep it)</label>" +
       (ub.length ? '<div class="small muted mt">Used by: ' + esc(ub.map(SS.itemLabel).join(", ")) + "</div>" : ""),
       '<button class="btn" data-act="close-modal">Cancel</button><button class="btn red" id="iok">Save</button>', "");
     $("#iok", o).onclick = async function () {
       var n = U.val("#in", o).trim(), c = U.num("#ic", o), on = $("#ia", o).checked; if (!n) return U.toast("Give the stock item a name.", "err");
+      if (!id && SS.dupStockName(all("ingredients"), n)) return U.toast("A stock item called “" + SS.dupStockName(all("ingredients"), n).name + "” already exists.", "err");
       if (c != null && c < 0) return U.toast("Cost cannot be negative.", "err");
       if (!on && i.active !== false) { var d = all("menu_items", function (m) { return m.active !== false && m.item_type === "direct" && m.stock_item_id === i.id; }); if (d.length) return U.toast("Switch off " + d.map(SS.itemLabel).join(", ") + " first: it is sold straight from this stock item.", "err"); }
-      await W([{ table: "ingredients", row: Object.assign({}, i, { name: n, unit: U.val("#iu", o), kind: U.val("#ik", o).trim(), cost: c, active: on, needs_review: false, deleted: false }) }, act("menu", (id ? "Stock item edited: " : "New stock item: ") + n, i.id)]);
+      await W([{ table: "ingredients", row: Object.assign({}, i, { name: n, unit: U.val("#iu", o), category: U.val("#icat", o), kind: U.val("#ik", o).trim(), cost: c, active: on, needs_review: false, deleted: false }) }, act("menu", (id ? "Stock item edited: " : "New stock item: ") + n, i.id)]);
       U.closeModal(); U.toast("Saved.", "ok"); rerender();
     };
   };

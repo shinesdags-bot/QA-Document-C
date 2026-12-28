@@ -5,5 +5,5 @@ window.SUYA_CONFIG = {
   anonKey: "sb_publishable_HqIM1cQJAK7mg8hc7-Pypg_4BgyukIL",
   // Shares the QA app's session key on purpose (same origin): one sign-in for all Meats 'R' Us apps.
   storageKey: "mru-qa-auth",
-  version: "1.5.0"
+  version: "1.6.0"
 };

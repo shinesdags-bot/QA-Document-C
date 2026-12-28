@@ -138,6 +138,51 @@
     return "Unknown step.";
   }
   function poCan(step, m, po) { return poBlock(step, m, po) === null; }
+  /* v1.6 purchase money: the QA Manager (Accountant / Admin as fallback) gives out the cash or transfer, records top-ups and the change returned.
+     Same rules as the server's suya._push_po_funds. kind = disburse | topup | change_returned; to = member who receives the money (disburse/topup). */
+  var FUND_ROLES = ["qa_manager", "accountant", "admin"];
+  function poFunds(po) {
+    po = po || {};
+    var given = round((+po.disbursed_amount || 0) + (+po.topup_total || 0)), spent = po.actual_total == null ? null : round(+po.actual_total),
+      returned = round(+po.change_returned || 0), bal = spent == null ? null : round(given - spent);
+    var due = spent == null ? 0 : Math.max(round(bal - returned), 0), over = spent == null ? 0 : Math.max(-bal, 0);
+    return { given: given, spent: spent, balance: bal, returned: returned, change_due: due, overspend: over, disbursed: !!po.disbursed_at,
+      settled: spent != null && given > 0 && due === 0 && bal >= 0 };
+  }
+  function fundBlock(kind, m, po, to, amount) {
+    if (!m) return "Sign in first.";
+    if (FUND_ROLES.indexOf(m.role) < 0) return "Only the QA Manager (or the Accountant / Admin) gives out purchase money.";
+    if (m.role !== "qa_manager" && po && po.branch_id && !worksAtB(m, po.branch_id)) return "Not your branch.";
+    if (["disburse", "topup", "change_returned"].indexOf(kind) < 0) return "Unknown money step.";
+    if (!po || ["draft", "pending_approval", "declined", "cancelled"].indexOf(po.status) >= 0) return "Money is given out only for an approved list.";
+    if (amount != null && !(+amount > 0)) return "Enter an amount above ₦0.";
+    if ((kind === "disburse" || kind === "topup") && to != null) {
+      if (!to) return "Choose who received the money.";
+      if ((to.id || to) === m.id) return "You cannot give purchase money to yourself.";
+    }
+    var f = poFunds(po);
+    if (kind === "disburse") return po.disbursed_at ? "Money was already given out for this list: record a top-up instead." : null;
+    if (!po.disbursed_at) return "Give out the money first (Disburse funds).";
+    if (kind === "topup") return null;
+    if (po.actual_total == null) return "Record the purchase first: the change is known once the actual cost is in.";
+    if (f.change_due <= 0) return "No change is due on this list.";
+    if (amount != null && +amount > f.change_due + 1e-9) return "More than the change due.";
+    return null;
+  }
+  function fundCan(kind, m, po) { return fundBlock(kind, m, po) === null; }
+  /* "ready to disburse" goes to every active QA Manager; with none, to the Accountants and Admins */
+  function fundAudience(members, actorId) {
+    var act = (members || []).filter(function (m) { return m.status === "active" && !m.deleted; });
+    var qa = act.filter(function (m) { return m.role === "qa_manager"; });
+    return (qa.length ? qa : act.filter(function (m) { return m.role === "accountant" || m.role === "admin"; })).map(function (m) { return m.id; }).filter(function (id) { return id !== actorId; }).sort();
+  }
+  /* stock item categories (v1.6): the purchase-list picker filters by these */
+  var STOCK_CATS = ["Raw materials", "Meat", "Drinks", "Packaging", "Bakery & dairy", "Consumables", "Other"];
+  var KIND_CAT = { produce: "Raw materials", spice: "Raw materials", dry: "Raw materials", meat: "Meat", drink: "Drinks", packaging: "Packaging", bakery: "Bakery & dairy", dairy: "Bakery & dairy", consumable: "Consumables" };
+  function ingCategory(i) { return (i && i.category) || KIND_CAT[(i && i.kind) || ""] || "Other"; }
+  function normName(s) { return String(s || "").trim().replace(/\s+/g, " ").toLowerCase(); }
+  /* a new stock item may not repeat an existing name (server: suya._allowed) */
+  function dupStockName(ings, name) { var n = normName(name); return (ings || []).filter(function (i) { return !i.deleted && normName(i.name) === n; })[0] || null; }
   /* who is alerted when a list is raised: Admin, CEO, Accountant, QA Manager, and Managers of that branch (never the actor) */
   function poAudience(members, branch, actorId) {
     return (members || []).filter(function (m) { return m.status === "active" && !m.deleted && m.id !== actorId &&
@@ -390,6 +435,8 @@
     exp_pay: ["accountant", "admin"],
     reorder_edit: ["manager", "inventory_officer", "admin", "ceo"],                        // v1.5 suya.reorder_role
     draft_list: ["purchaser", "inventory_officer", "manager", "admin", "ceo"],            // v1.5 suya.draft_role
+    rawmat_new: ["purchaser", "manager", "admin", "ceo", "accountant"],                   // v1.6 suya.rawmat_role / _allowed (new Raw material)
+    po_disburse: FUND_ROLES.slice(),                                                       // v1.6 suya.fund_role
     summaries: ["ceo", "admin", "accountant"]                                             // v1.5 suya.summary_role (RLS)
   };
   /* who opens which screen (app.js builds its menu from this) */
@@ -446,6 +493,8 @@
     { id: "settings", label: "Settings & limits", group: "Admin", act: function (r) { return [has(RULES.settings, r), false]; }, note: { manager: "approval limits only" } },
     { id: "summaries", label: "Nightly closing summaries", group: "Money", serverView: true, act: function (r) { return has(RULES.summaries, r) ? "View" : "None"; }, note: { ceo: "alerted every night", admin: "alerted every night", accountant: "alerted every night" } },
     { id: "reorder_edit", label: "Reorder & par levels", group: "Stock", screen: "inventory", act: function (r) { return [has(RULES.reorder_edit, r), false]; } },
+    { id: "rawmat_new", label: "Purchases · add a new raw material", group: "Purchases", screen: "purchases", act: function (r) { return [has(RULES.rawmat_new, r), false]; }, note: { purchaser: "new stock items as Raw materials only (logged in the change log)" } },
+    { id: "po_disburse", label: "Purchases · disburse funds", group: "Purchases", screen: "purchases", act: function (r) { return [has(RULES.po_disburse, r), false]; }, note: { qa_manager: "gives the purchase money, records top-ups and change returned", accountant: "fallback when there is no QA Manager", admin: "fallback", all: "never to themselves" } },
     { id: "draft_list", label: "Draft purchase list (low stock)", group: "Purchases", screen: "purchases", act: function (r) { return [has(RULES.draft_list, r), false]; }, note: { all: "a draft is never raised by itself: a Purchaser raises it and the normal approval applies" } }
   ];
   var ROLE_DESC = {
@@ -455,11 +504,11 @@
     manager: "Runs a branch: POS, approvals, stock, transfers, menu and prices, staff of their branch, branch finance and expenses.",
     supervisor: "Shift lead: POS, approves voids/discounts within limits, QA checks, records direct expenses.",
     cashier: "Sells on the POS, runs their own shift, adds customers and takes card payments.",
-    qa_manager: "Food safety in every branch: QA checks, passes or fails deliveries, closes NCRs.",
+    qa_manager: "Food safety in every branch: QA checks, passes or fails deliveries, closes NCRs; disburses purchase money in both branches (sees every purchase list).",
     qa_assistant: "Logs QA and receiving checks, raises NCRs.",
     customer_rep: "Customers and membership cards (issue, top up), complaints; can take POS orders.",
     inventory_officer: "Stock: counts, waste, transfers, confirms QA-passed purchases into stock, records direct expenses.",
-    purchaser: "Raises purchase lists and records what was bought; records direct expenses (e.g. charcoal, gas)."
+    purchaser: "Raises purchase lists (incl. raw materials, can add a new one) and records what was bought; records direct expenses (e.g. charcoal, gas)."
   };
   /* {role: {action: level}} — Full / Approve / Record / View / None */
   function accessMatrix() {
@@ -701,7 +750,7 @@
     onHand: onHand, dailySheet: dailySheet, unitCosts: unitCosts, stockValue: stockValue, lowStock: lowStock, liveSales: liveSales,
     saleCogs: saleCogs, summary: summary, shiftCash: shiftCash, QA_KINDS: QA_KINDS, DAILY_REQUIRED: DAILY_REQUIRED, qaResult: qaResult,
     csv: csv, receiptText: receiptText, cardBalance: cardBalance, canRedeem: canRedeem,
-    sellState: sellState, PO_ROLES: PO_ROLES, PO_FLOW: PO_FLOW, PO_LABEL: PO_LABEL, poBlock: poBlock, poCan: poCan, poAudience: poAudience, branchRoles: branchRoles, poTotals: poTotals, poShort: poShort, lineShort: lineShort,
+    sellState: sellState, PO_ROLES: PO_ROLES, FUND_ROLES: FUND_ROLES, poFunds: poFunds, fundBlock: fundBlock, fundCan: fundCan, fundAudience: fundAudience, STOCK_CATS: STOCK_CATS, ingCategory: ingCategory, dupStockName: dupStockName, PO_FLOW: PO_FLOW, PO_LABEL: PO_LABEL, poBlock: poBlock, poCan: poCan, poAudience: poAudience, branchRoles: branchRoles, poTotals: poTotals, poShort: poShort, lineShort: lineShort,
     EXP_CATS: EXP_CATS, expCatLabel: expCatLabel, EXP_STATUS: EXP_STATUS, METHOD_LABEL: METHOD_LABEL, ROLES: ROLES, FULL: FULL, RULES: RULES, SCREENS: SCREENS, REPORTS: REPORTS,
     ACCESS_ACTIONS: ACCESS_ACTIONS, ROLE_DESC: ROLE_DESC, accessMatrix: accessMatrix, accessActing: accessActing, accessDiff: accessDiff,
     expBlock: expBlock, expCan: expCan, expAudience: expAudience, expPayers: expPayers, evenSplit: evenSplit, splitOk: splitOk, expShare: expShare, expTouches: expTouches,

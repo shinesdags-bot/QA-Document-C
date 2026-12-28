@@ -82,7 +82,7 @@
     return "pbkdf2$" + Array.prototype.map.call(new Uint8Array(bits), function (b) { return b.toString(16).padStart(2, "0"); }).join("");
   }
   function allBranches() { return store.all("branches").sort(function (a, b) { return a.sort - b.sort; }); }
-  function allowedBranches(m) { m = m || S.actor; if (!m) return []; var all = allBranches(); if (isFull(m)) return all; var l = m.branches || (m.branch_id ? [m.branch_id] : []); return all.filter(function (b) { return l.indexOf(b.id) >= 0; }); }
+  function allowedBranches(m) { m = m || S.actor; if (!m) return []; var all = allBranches(); if (isFull(m) || m.role === "qa_manager") return all; /* v1.6: QA Manager works in every branch (QA + purchase money) */ var l = m.branches || (m.branch_id ? [m.branch_id] : []); return all.filter(function (b) { return l.indexOf(b.id) >= 0; }); }
   function branchesVisible() { return allowedBranches(S.actor); }
   function worksAt(m, b) { return isFull(m) || (m.branches || []).indexOf(b) >= 0 || m.branch_id === b; }
   function staffOfBranch(b) {
