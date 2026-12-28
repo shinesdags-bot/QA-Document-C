@@ -116,10 +116,11 @@
     approve: ["accountant", "manager", "admin", "ceo"],
     purchase: ["purchaser", "manager", "admin", "ceo"],
     qa: ["qa_manager", "admin", "ceo"],
-    stock: ["inventory_officer", "manager", "admin", "ceo"]
+    stock: ["inventory_officer", "manager", "admin", "ceo"],
+    draft: ["purchaser", "manager", "admin", "ceo"]          // v1.5: review / edit / raise the low-stock draft (= raise)
   };
   var PO_FLOW = ["pending_approval", "approved", "purchased", "qa_passed", "stocked"];
-  var PO_LABEL = { pending_approval: "Pending approval", approved: "Approved · to buy", declined: "Rejected", purchased: "Bought · awaiting QA", qa_passed: "QA passed · awaiting inventory",
+  var PO_LABEL = { draft: "Draft · not raised", pending_approval: "Pending approval", approved: "Approved · to buy", declined: "Rejected", purchased: "Bought · awaiting QA", qa_passed: "QA passed · awaiting inventory",
     qa_failed: "QA failed", stocked: "In stock", cancelled: "Cancelled" };
   function worksAtB(m, b) { return ["admin", "ceo", "accountant"].indexOf(m.role) >= 0 || (m.branches || []).indexOf(b) >= 0 || m.branch_id === b; }
   /* may member m do step on purchase list po now? → null or the reason */
@@ -129,6 +130,7 @@
     if (m.role !== "qa_manager" && po && po.branch_id && !worksAtB(m, po.branch_id)) return "Not your branch.";
     var st = po ? po.status : null;
     if (step === "raise") return null;
+    if (step === "draft") return st === "draft" ? null : "Not a draft.";
     if (step === "approve") { if (st !== "pending_approval") return "Not waiting for approval."; if (po.created_by === m.id) return "You cannot approve your own purchase list."; return null; }
     if (step === "purchase") return st === "approved" ? null : "Not approved yet.";
     if (step === "qa") return st === "purchased" ? null : "Not waiting for QA.";
@@ -385,7 +387,10 @@
     exp_direct: ["manager", "supervisor", "purchaser", "inventory_officer", "accountant", "admin", "ceo"],
     exp_indirect: ["manager", "accountant", "admin", "ceo"],
     exp_approve: ["accountant", "admin", "ceo"],
-    exp_pay: ["accountant", "admin"]
+    exp_pay: ["accountant", "admin"],
+    reorder_edit: ["manager", "inventory_officer", "admin", "ceo"],                        // v1.5 suya.reorder_role
+    draft_list: ["purchaser", "inventory_officer", "manager", "admin", "ceo"],            // v1.5 suya.draft_role
+    summaries: ["ceo", "admin", "accountant"]                                             // v1.5 suya.summary_role (RLS)
   };
   /* who opens which screen (app.js builds its menu from this) */
   var SCREENS = {
@@ -403,7 +408,8 @@
     menu: F_(["manager"]),
     staff: F_(["manager"]),
     access: F_(["manager"]),
-    alerts: ROLES.slice()
+    alerts: ROLES.slice(),
+    summaries: ["ceo", "admin", "accountant"]
   };
   var REPORTS = { business: ["admin", "ceo"], finance: ["accountant", "ceo", "admin"] };
   function has(list, r) { return (list || []).indexOf(r) >= 0; }
@@ -437,7 +443,10 @@
     { id: "report_business", label: "CEO business report", group: "Money", server: false, act: function (r) { return has(REPORTS.business, r) ? "View" : "None"; } },
     { id: "report_finance", label: "Financial report (P&L)", group: "Money", server: false, act: function (r) { return has(REPORTS.finance, r) ? "View" : "None"; } },
     { id: "staff", label: "Staff management", group: "Admin", screen: "staff", act: function (r) { return [false, has(RULES.staff, r)]; }, note: { manager: "approves sign-ups; manages junior staff of their branches", ceo: "cannot make Admins", accountant: "cannot make Admins" } },
-    { id: "settings", label: "Settings & limits", group: "Admin", act: function (r) { return [has(RULES.settings, r), false]; }, note: { manager: "approval limits only" } }
+    { id: "settings", label: "Settings & limits", group: "Admin", act: function (r) { return [has(RULES.settings, r), false]; }, note: { manager: "approval limits only" } },
+    { id: "summaries", label: "Nightly closing summaries", group: "Money", serverView: true, act: function (r) { return has(RULES.summaries, r) ? "View" : "None"; }, note: { ceo: "alerted every night", admin: "alerted every night", accountant: "alerted every night" } },
+    { id: "reorder_edit", label: "Reorder & par levels", group: "Stock", screen: "inventory", act: function (r) { return [has(RULES.reorder_edit, r), false]; } },
+    { id: "draft_list", label: "Draft purchase list (low stock)", group: "Purchases", screen: "purchases", act: function (r) { return [has(RULES.draft_list, r), false]; }, note: { all: "a draft is never raised by itself: a Purchaser raises it and the normal approval applies" } }
   ];
   var ROLE_DESC = {
     admin: "Owner account: everything in both branches, including making other Admins.",
@@ -470,7 +479,7 @@
   /* the acting part only (what the server's suya.access_matrix() returns): View → None */
   function accessActing() {
     var m = accessMatrix(), out = {};
-    Object.keys(m).forEach(function (r) { out[r] = {}; ACCESS_ACTIONS.forEach(function (a) { if (a.server === false) return; out[r][a.id] = m[r][a.id] === "View" ? "None" : m[r][a.id]; }); });
+    Object.keys(m).forEach(function (r) { out[r] = {}; ACCESS_ACTIONS.forEach(function (a) { if (a.server === false) return; out[r][a.id] = m[r][a.id] === "View" && !a.serverView ? "None" : m[r][a.id]; }); });
     return out;
   }
   function accessDiff(server) {
@@ -617,6 +626,75 @@
     return h;
   }
 
+  /* ================= v1.5 (Dec 28, 2026): reorder levels + low-stock suggestions (mirror of suya.reorder_plan, sql/09) ================= */
+  function unitStep(u) { u = String(u || "").toLowerCase(); return u === "kg" || u === "l" ? 0.5 : u === "g" || u === "ml" ? 50 : 1; }
+  function unitUp(q, u) { if (q == null) return null; if (q <= 0) return 0; var s = unitStep(u); return round(Math.ceil(round(q / s, 6)) * s, 4); }
+  function unitDown(q, u) { if (q == null) return null; if (q <= 0) return 0; var s = unitStep(u); return round(Math.floor(round(q / s, 6)) * s, 4); }
+  var USAGE_KINDS = ["sale", "void", "waste", "use"];
+  /* o: { moves, ingredients, levels (reorder_levels rows), branches, purchaseOrders, today } → { day, central, branches: {b: {ing: row}} }
+     usage = −(sale + void + waste + use) over the 14 full days before today; level = avg × lead days (default 2), par = avg × lead × 2,
+     both rounded UP to the unit; no history → blank. A branch that is not central gets a transfer from central's spare (above central's
+     own reorder level) first; whatever is still missing is bought by central together with its own need. */
+  function reorderPlan(o) {
+    var d = o.today || lagosDay(), from = addDays(d, -14), res = {}, central = null;
+    var bs = (o.branches || []).filter(function (b) { return !b.deleted; }).sort(function (a, b) { return (a.sort || 0) - (b.sort || 0); });
+    bs.forEach(function (b) { if (b.is_central && !central) central = b.id; });
+    var ings = (o.ingredients || []).filter(function (i) { return !i.deleted && i.active !== false; });
+    var oh = {}, us = {}, un = {}, lv = {}, cost = {}, costAt = {};
+    (o.moves || []).forEach(function (m) {
+      if (m.deleted) return; var k = m.branch_id + ":" + m.ingredient_id;
+      oh[k] = round((oh[k] || 0) + (+m.qty), 4);
+      if (USAGE_KINDS.indexOf(m.kind) >= 0 && m.day >= from && m.day < d) { us[k] = round((us[k] || 0) - (+m.qty), 4); un[k] = (un[k] || 0) + 1; }
+    });
+    (o.levels || []).forEach(function (l) { if (!l.deleted) lv[l.branch_id + ":" + l.ingredient_id] = l; });
+    (o.purchaseOrders || []).forEach(function (p) {
+      if (p.deleted || ["purchased", "qa_passed", "stocked"].indexOf(p.status) < 0) return;
+      var at = p.purchased_at || p.updated_at || "";
+      (p.lines || []).forEach(function (l) { if (l.actual_cost == null || l.actual_cost === "") return; if (!costAt[l.ingredient_id] || at > costAt[l.ingredient_id]) { costAt[l.ingredient_id] = at; cost[l.ingredient_id] = +l.actual_cost; } });
+    });
+    bs.forEach(function (b) {
+      var row = res[b.id] = {};
+      ings.forEach(function (i) {
+        var k = b.id + ":" + i.id, L = lv[k] || {}, q = oh[k] || 0, avg = un[k] ? Math.max(us[k], 0) / 14 : null, lead = L.lead_days != null ? +L.lead_days : 2;
+        var x = { ingredient_id: i.id, name: i.name, unit: i.unit, on_hand: q, avg_daily: avg == null ? null : round(avg, 4), lead_days: lead,
+          suggested_level: avg == null ? null : unitUp(avg * lead, i.unit), suggested_par: avg == null ? null : unitUp(avg * lead * 2, i.unit),
+          set_level: L.level != null ? +L.level : null, set_par: L.par != null ? +L.par : null, last_cost: cost[i.id] != null ? cost[i.id] : null };
+        x.level = x.set_level != null ? x.set_level : x.suggested_level;
+        x.par = x.set_par != null ? x.set_par : x.suggested_par != null ? x.suggested_par : x.level != null ? unitUp(x.level * 2, i.unit) : null;
+        x.days_left = avg > 0 ? round(Math.max(q, 0) / avg, 1) : null;
+        x.low = x.level != null && q <= x.level;
+        x.status = q < 0 ? "negative" : x.level == null ? "no_level" : q <= 0 ? "out" : q <= x.level ? "low" : "ok";
+        x.need = x.low ? unitUp(Math.max(x.par - q, 0), i.unit) : 0;
+        x.transfer = 0; x.transfer_out = 0; x.from_central = 0; x.buy = 0; x.for_others = 0;
+        row[i.id] = x;
+      });
+    });
+    bs.forEach(function (b) {
+      if (b.id === central) return;
+      Object.keys(res[b.id]).forEach(function (k) {
+        var g = res[b.id][k], rem = g.need;
+        if (central && rem > 0) {
+          var c = res[central][k], spare = Math.max(0, c.on_hand - (c.level || 0) - c.transfer_out), tr = unitDown(Math.min(rem, spare), g.unit);
+          g.transfer = tr; rem = round(rem - tr, 4); c.transfer_out = round(c.transfer_out + tr, 4); c.for_others = round(c.for_others + rem, 4);
+        }
+        g.from_central = rem;
+      });
+    });
+    if (central) Object.keys(res[central]).forEach(function (k) {
+      var c = res[central][k], ohc = c.on_hand - c.transfer_out;
+      var own = c.level != null && ohc <= c.level ? Math.max(c.par - ohc, 0) : 0;
+      c.buy = unitUp(own + c.for_others, c.unit);
+    });
+    return { day: d, central: central, branches: res };
+  }
+  /* the lines a draft purchase list gets (central branch, buy > 0), sorted by name — same as suya._draft_lists */
+  function draftLines(plan) {
+    if (!plan.central) return [];
+    var rows = plan.branches[plan.central] || {};
+    return Object.keys(rows).map(function (k) { return rows[k]; }).filter(function (x) { return x.buy > 0; }).sort(function (a, b) { return a.name < b.name ? -1 : a.name > b.name ? 1 : 0; })
+      .map(function (x) { return { ingredient_id: x.ingredient_id, qty: x.buy, est_cost: x.last_cost, suggested: true, for_others: x.for_others, on_hand: x.on_hand, level: x.level, par: x.par }; });
+  }
+
   var api = {
     TZ: TZ, lagosDay: lagosDay, lagosHour: lagosHour, lagosTime: lagosTime, addDays: addDays, round: round, naira: naira, qtyFmt: qtyFmt, uuid: uuid,
     itemLabel: itemLabel, sellable: sellable, cartTotals: cartTotals, settle: settle, usageFor: usageFor, saleMoves: saleMoves,
@@ -628,7 +706,8 @@
     ACCESS_ACTIONS: ACCESS_ACTIONS, ROLE_DESC: ROLE_DESC, accessMatrix: accessMatrix, accessActing: accessActing, accessDiff: accessDiff,
     expBlock: expBlock, expCan: expCan, expAudience: expAudience, expPayers: expPayers, evenSplit: evenSplit, splitOk: splitOk, expShare: expShare, expTouches: expTouches,
     expCounts: expCounts, purchaseLines: purchaseLines, nextDue: nextDue, dueDates: dueDates, recurringId: recurringId, pnl: pnl, period: period, weekStart: weekStart,
-    prevMonthRange: prevMonthRange, pct: pct, headlines: headlines
+    prevMonthRange: prevMonthRange, pct: pct, headlines: headlines,
+    unitStep: unitStep, unitUp: unitUp, unitDown: unitDown, reorderPlan: reorderPlan, draftLines: draftLines
   };
   if (typeof module !== "undefined" && module.exports) module.exports = api; else root.SS = api;
 })(typeof globalThis !== "undefined" ? globalThis : this);

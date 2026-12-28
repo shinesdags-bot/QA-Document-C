@@ -8,8 +8,9 @@
   var TABLES = ["branches", "members", "categories", "menu_items", "ingredients", "reorder_levels", "recipe_lines", "suppliers",
     "stock_moves", "shifts", "sales", "expenses", "purchase_orders", "transfers", "stocktakes", "qa_checks", "qa_ncrs", "activity",
     "customers", "cards", "card_txns", "complaints", "alerts", "menu_availability", "menu_changes", "settings",
-    "expense_templates", "expense_changes"];   // v1.4
-  var DB_NAME = "street-suya", DB_VER = 5;
+    "expense_templates", "expense_changes",   // v1.4
+    "daily_summaries"];                         // v1.5 (RLS: CEO, Admin, Accountant; others pull nothing)
+  var DB_NAME = "street-suya", DB_VER = 6;
 
   function make(opts) {
     opts = opts || {};
@@ -133,6 +134,8 @@
       if (Date.now() - lastDue < 600000) return;
       lastDue = Date.now();
       try { await sb.rpc("expense_generate"); } catch (e) { /* the cron does it anyway */ }
+      // v1.5 self-heal: if the 00:10 nightly close was missed, any device that syncs builds the missing closing summaries / low-stock draft
+      try { await sb.rpc("close_heal"); } catch (e) { /* the cron does it anyway */ }
     }
     var refetch = [];
     async function pushAll() {

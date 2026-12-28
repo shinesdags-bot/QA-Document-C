@@ -24,7 +24,8 @@
     ["menu", "📋 Menu", SC.menu],
     ["staff", "👥 Staff", SC.staff],
     ["access", "🔐 Roles & access", SC.access, "hidden"],   // opened from Manager's Desk / Staff
-    ["alerts", "🔔 Alerts", SC.alerts, "hidden"]   // opened from the bell
+    ["alerts", "🔔 Alerts", SC.alerts, "hidden"],   // opened from the bell
+    ["summaries", "🌙 Daily summaries", SC.summaries, "hidden"]   // v1.5: opened from the CEO screen / the nightly alert
   ];
   var ROLE_LABEL = { admin: "Admin", ceo: "CEO", accountant: "Accountant", manager: "Manager", supervisor: "Supervisor", cashier: "Cashier",
     qa_manager: "QA Manager", qa_assistant: "QA Assistant", customer_rep: "Customer Rep", inventory_officer: "Inventory Officer", purchaser: "Purchaser" };
@@ -104,7 +105,7 @@
     store = window.SuyaStore.make();
     await store.open();
     window.STORE = store;
-    if ("serviceWorker" in navigator && location.protocol === "https:") navigator.serviceWorker.register("sw.js").catch(function () {});
+    if ("serviceWorker" in navigator && (location.protocol === "https:" || location.hostname === "localhost")) navigator.serviceWorker.register("sw.js").catch(function () {});
     store.on(onStatus);
     document.addEventListener("click", onClick);
     document.addEventListener("input", function (e) { var a = e.target.getAttribute && e.target.getAttribute("data-input"); if (a && INPUT[a]) INPUT[a](e.target, e); });
@@ -146,9 +147,9 @@
   }
 
   /* ================= sign-in ================= */
-  function gate(inner) {
+  function gate(inner, cls) {
     /* v1.3: full-bleed night-grill hero behind the sign-in / PIN screens (img/vibe/hero-grill.webp, precached by sw.js) */
-    document.getElementById("app").innerHTML = '<div class="gate hero-gate"><div class="gate-card"><div class="gate-side"><div class="gs-top"><img src="logo.png" alt="Street Suya logo">' +
+    document.getElementById("app").innerHTML = '<div class="gate hero-gate' + (cls ? " " + cls : "") + '"><div class="gate-card"><div class="gate-side"><div class="gs-top"><img src="logo.png" alt="Street Suya logo">' +
       '<div class="gs-kicker">Abuja · Utako · Garki</div><h1>Street Suya<br><span class="y">Grilled to fire.</span></h1><div class="gs-tag">Street Suya · Grilled to fire</div></div>' +
       '<div class="gs-bottom"><div class="gs-pill">🔥 Retail &amp; POS</div><div class="small">Works offline. Sales, stock and receipts keep going without internet and sync when you are back online.</div>' +
       '<div class="tiny gs-by">By Meats \'R\' Us — we\'ve got meat.</div></div></div><div class="gate-main">' + inner + "</div></div></div>";
@@ -211,7 +212,7 @@
           '<div class="tiny muted">' + esc(ROLE_LABEL[m.role] || "") + (nopin ? " · no PIN yet" : "") + "</div></button>";
       }).join("") + "</div>" +
       '<div id="pinbox"></div>' +
-      '<div class="row mt small"><span class="grow"></span><button class="btn link" data-act="sign-out">Sign out of this device</button></div>');
+      '<div class="row mt small"><span class="grow"></span><button class="btn link" data-act="sign-out">Sign out of this device</button></div>', "lock-dark");
     if (pinState.who) showPinPad();
   }
   function showPinPad() {
@@ -268,13 +269,14 @@
       '<button id="bell" class="bell" data-act="go" data-v="alerts" title="Alerts"></button>' +
       '<button id="syncpill" class="pill" data-act="sync-panel"></button>' +
       '<div class="who"><div class="avatar" style="background:' + colourFor(a) + '">' + esc(initials(a.full_name || a.email)) + '</div><div class="small" style="line-height:1.1"><b>' + esc((a.full_name || a.email || "").split(" ")[0]) +
-      '</b><br><span style="color:#bbb">' + esc(ROLE_LABEL[a.role]) + '</span></div><button class="btn-x" data-act="lock">Switch</button></div></header><main id="main"></main>';
+      '</b><br><span style="color:#bbb">' + esc(ROLE_LABEL[a.role]) + '</span></div>' + (window.V15 ? window.V15.installBtn() : "") + '<button class="btn-x" data-act="lock">Switch</button></div></header><main id="main"></main>';
     onStatus(store.status());
     renderView();
   }
   function renderView() {
     var main = $("#main"); if (!main) return;
     try {
+      main.className = S.view === "pos" ? "pos-main" : "";
       if (S.view === "pos") renderPOS(main);
       else if (window.VIEWS && window.VIEWS[S.view]) window.VIEWS[S.view](main);
       else main.innerHTML = "<p>Unknown screen</p>";
@@ -399,30 +401,65 @@
   function cartQty(itemId) { return S.cart.reduce(function (a, l) { return a + (l.item_id === itemId ? l.qty : 0); }, 0); }
   function sellNow(m, oh) { return SS.sellState(m, { onHand: oh || branchOnHand(), unavailable: is86(m.id), inCart: cartQty(m.id) }); }
   function itemsOf(cat) { return store.all("menu_items", function (m) { return m.category_id === cat && m.active !== false; }).sort(function (a, b) { return a.sort - b.sort; }); }
+  /* v1.5 POS (Dags' reference, Dec 28): dark charcoal + ember glow, orange accent; KPI strip, slim hero, category pills, dark photo cards,
+     order panel with thumbnails + steppers, bottom bar. Behaviour (payment, approvals, cards, offline queue, receipts, branch) unchanged. */
+  function posKpis() {
+    var sh = openShift(), finance = SS.SCREENS.finance.indexOf(role()) >= 0;
+    var live = SS.liveSales(store.all("sales", function (x) { return x.branch_id === S.branch && x.source !== "legacy"; }));
+    var d = today(), y = SS.addDays(d, -1), cut = new Date(Date.now() - 86400000).toISOString();
+    function sum(list) { return { r: SS.round(list.reduce(function (a, x) { return a + (+x.total || 0); }, 0)), n: list.length }; }
+    function pct(a, b) { if (!b) return null; return Math.round(1000 * (a - b) / b) / 10; }
+    if (!finance) {
+      if (!sh) return null;
+      var mine = sum(live.filter(function (x) { return x.shift_id === sh.id; }));
+      return { scope: "Your shift · till " + sh.till, cards: [["🛒", "Shift sales", N(mine.r), null], ["🧾", "Shift orders", String(mine.n), null]] };
+    }
+    var td = live.filter(function (x) { return x.day === d; }), yd = live.filter(function (x) { return x.day === y && (x.at || "") <= cut; });
+    var a = sum(td), b = sum(yd);
+    var costs = SS.unitCosts(store.all("ingredients"), store.all("stock_moves")), rl = store.all("recipe_lines");
+    var g = SS.summary({ sales: td, recipeLines: rl, costs: costs, branch: S.branch, from: d, to: d }), gy = SS.summary({ sales: yd, recipeLines: rl, costs: costs, branch: S.branch, from: y, to: y });
+    return { scope: branchName(S.branch) + " · today vs same time yesterday", cards: [["🛒", "Today's sales", N(a.r), pct(a.r, b.r)], ["📦", "Orders", String(a.n), pct(a.n, b.n)],
+      ["💰", "Gross est.", N(g.gross), pct(g.gross, gy.gross), g.cogs ? "after recipe cost " + N(g.cogs) : "no recipe costs yet = sales"]] };
+  }
   function renderPOS(main) {
     lastPosSig = posSig();
     var cats = catList();
-    if (!S.posCat || !cats.some(function (c) { return c.id === S.posCat; })) S.posCat = cats[0] && cats[0].id;
-    var cat = store.get("categories", S.posCat) || {};
+    if (!S.posCat || (S.posCat !== "all" && !cats.some(function (c) { return c.id === S.posCat; }))) S.posCat = "all";
     var inCart = {}; S.cart.forEach(function (l) { inCart[l.item_id] = (inCart[l.item_id] || 0) + l.qty; });
-    main.innerHTML = '<div class="pos"><aside class="cats">' + cats.map(function (c) {
-      var n = itemsOf(c.id).length;
-      return '<button class="cat' + (isLight(c.colour) ? " light" : "") + (c.id === S.posCat ? " on" : "") + '" style="--c:' + c.colour + '" data-act="pos-cat" data-id="' + c.id + '">' + esc(c.name) + "<small>" + n + " items</small></button>";
-    }).join("") + '<button class="btn ghost" data-act="pos-recent" style="margin-top:auto">🧾 Recent sales</button><button class="btn ghost" data-act="shift-close">💰 Close shift</button></aside>' +
-      '<section class="tiles">' + (function (oh) { return itemsOf(S.posCat).map(function (m) {
+    var k = posKpis(), sh = openShift();
+    var items = S.posCat === "all" ? cats.reduce(function (a, c) { return a.concat(itemsOf(c.id)); }, []) : itemsOf(S.posCat);
+    var catOf = {}; cats.forEach(function (c) { catOf[c.id] = c; });
+    var hd = $("header.top"); if (hd) document.documentElement.style.setProperty("--hdr", hd.offsetHeight + "px");
+    main.innerHTML = '<div class="pos dark' + (k ? "" : " nokpi") + '">' +
+      '<div class="pos-head">' + (k ? '<div class="kpis" title="' + esc(k.scope) + '">' + k.cards.map(function (c) {
+          return '<div class="pk"><span class="pk-i" aria-hidden="true">' + c[0] + '</span><div><span class="pk-l">' + esc(c[1]) + '</span><b class="pk-v">' + esc(c[2]) + "</b>" +
+            (c[3] == null ? (c[4] ? '<small class="pk-s">' + esc(c[4]) + "</small>" : "") : '<small class="pk-d ' + (c[3] >= 0 ? "up" : "down") + '">' + (c[3] >= 0 ? "↑ " : "↓ ") + Math.abs(c[3]) + "%</small>") + "</div></div>"; }).join("") +
+          "</div>" : "") +
+        '<div class="pos-hero"><div class="ph-t"><b>Street Suya</b><span>Grilled to fire · ' + esc(branchName(S.branch)) + '</span>' + (k ? '<small>' + esc(k.scope) + "</small>" : "") + '</div><div class="ph-badge">Hot. Fresh.<br>Delicious!</div></div></div>' +
+      '<nav class="pills"><button class="cat' + (S.posCat === "all" ? " on" : "") + '" data-act="pos-cat" data-id="all">All Items</button>' + cats.map(function (c) {
+        return '<button class="cat' + (c.id === S.posCat ? " on" : "") + '" data-act="pos-cat" data-id="' + c.id + '">' + esc(c.name) + "</button>"; }).join("") + "</nav>" +
+      '<section class="tiles">' + (function (oh) { return items.map(function (m) {
+        var cat = catOf[m.category_id] || {};
         var ss = SS.sellState(m, { onHand: oh, unavailable: is86(m.id), inCart: 0 }), left = ss.stock == null ? null : SS.round(ss.stock - (inCart[m.id] || 0), 4);
         var ok = ss.ok, canAdd = ok && (left == null || left > 0);
-        return '<button class="tile' + (isLight(cat.colour) ? " light" : "") + (ok ? "" : " off") + (canAdd ? "" : " full") + '" style="--c:' + cat.colour + '" data-act="pos-add" data-id="' + m.id + '"' + (ok ? "" : " disabled") + ">" +
+        return '<button class="tile' + (ok ? "" : " off") + (canAdd ? "" : " full") + '" data-act="pos-add" data-id="' + m.id + '"' + (ok ? "" : " disabled") + ">" +
           '<div class="ph">' + (m.photo ? '<img src="' + esc(photoSrc(m.photo)) + '" alt="" loading="lazy">' : '<span class="emo">' + emojiFor(m, cat) + "</span>") +
           (inCart[m.id] ? '<span class="q">' + inCart[m.id] + "</span>" : "") + (m.variant ? '<span class="var">' + esc(m.variant) + "</span>" : "") +
           (ss.reason === "86" ? '<span class="soldout">86 · unavailable</span>' : ss.reason === "out" ? '<span class="soldout">Out of stock</span>' : "") +
           (ss.stock != null && ss.ok ? '<span class="stk' + (left <= 3 ? " low" : "") + '">' + SS.qtyFmt(Math.max(0, left)) + " left</span>" : "") + "</div>" +
           '<div class="tb"><div class="n">' + esc(m.name) + "</div>" +
-          (m.description ? '<div class="d">' + esc(m.description) + "</div>" : "") +
-          '<div class="p">' + (ss.reason === "price" ? "Price needed" : N(m.price)) + "</div></div></button>";
-      }).join(""); })(branchOnHand()) + '</section><aside class="cart" id="cart"></aside></div>';
+          '<div class="tf"><span class="p">' + (ss.reason === "price" ? "Price needed" : N(m.price)) + '</span>' + (canAdd ? '<span class="add">Add +</span>' : "") + "</div></div></button>";
+      }).join(""); })(branchOnHand()) + '</section><aside class="cart" id="cart"></aside>' +
+      '<footer class="pos-bar"><span class="pb-ready">' + readyHtml() + "</span>" +
+        '<span class="pb-tag">Street Suya — a taste you\'ll love</span>' +
+        '<button class="pb-btn" data-act="pos-recent">🧾 Recent sales</button><button class="pb-btn" data-act="pos-print-last"' + (lastSale() ? "" : " disabled") + '>🖨 Print Receipt</button>' +
+        '<button class="pb-btn" data-act="pos-new-order">↻ New Order</button><button class="pb-btn" data-act="shift-close"' + (sh ? "" : " disabled") + ">💰 Close shift</button></footer></div>";
     renderCart();
   }
+  function readyHtml() { var sh = openShift(), p = store.status().pending; return "<i>✓</i>" + (sh ? (S.cart.length ? "Order in progress…" : "Ready for next sale…") : "Open the till to start selling") + (p ? ' <span class="pb-sync">' + p + " waiting to sync</span>" : ""); }
+  function lastSale() { var t = tillId(); return store.all("sales", function (x) { return x.branch_id === S.branch && x.till === t && x.source !== "legacy"; }).sort(function (a, b) { return (a.at || "") < (b.at || "") ? 1 : -1; })[0] || null; }
+  ACT["pos-print-last"] = function () { var s = lastSale(); if (!s) return toast("No sale on this till yet.", "err"); showReceipt(s, false); };
+  ACT["pos-new-order"] = function () { if (S.cart.length && !confirm("Clear the current order and start a new one?")) return; S.cart = []; S.discount = null; S.customer = null; refreshTiles(); };
   function photoSrc(p) { return !p ? "" : /^data:image\//.test(p) ? p : "img/" + p; }
   function emojiFor(m, cat) {
     var n = (m.name || "").toLowerCase();
@@ -433,9 +470,10 @@
   function renderCartOnly() { if ($("#cart")) { renderCart(); $$(".tile .q").forEach(function () {}); } }
   function renderCart() {
     var el = $("#cart"); if (!el) return;
-    var sh = openShift();
-    var t = SS.cartTotals(S.cart, S.discount);
-    var head = '<div class="cart-h"><b>Order</b><span class="small">' + (sh ? "Till " + esc(sh.till) + " · shift since " + fmtTime(sh.opened_at) : "No shift open") + "</span></div>";
+    var sh = openShift(), rd = $(".pb-ready"); if (rd) rd.innerHTML = readyHtml();
+    var t = SS.cartTotals(S.cart, S.discount), n = S.cart.reduce(function (a, l) { return a + l.qty; }, 0);
+    var head = '<div class="cart-h"><span class="ch-ico" aria-hidden="true">🛒</span><b>Current Order (' + n + ')</b>' + (sh && S.cart.length ? '<button class="ch-clear" data-act="cart-clear">🗑 Clear</button>' : "") + "</div>" +
+      '<div class="cart-sub">' + (sh ? "Till " + esc(sh.till) + " · shift since " + fmtTime(sh.opened_at) + " · " + esc(branchName(S.branch)) : "No shift open · " + esc(branchName(S.branch))) + "</div>";
     if (!sh) {
       el.innerHTML = head + '<div class="cart-lines"><div class="empty-cart"><div class="ec-art ec-grill" aria-hidden="true"></div><h3>Open the till</h3><p>Count the cash float in the drawer to start selling.</p>' +
         '<label class="f" style="text-align:left">Opening float (₦)<input class="in" id="float" type="number" min="0" step="50" value="0" inputmode="numeric"></label>' +
@@ -446,19 +484,22 @@
     var custbar = cu ? '<div class="custbar on"><span class="grow"><b>👤 ' + esc(cu.full_name || cu.phone) + "</b>" + (cd ? ' <span class="chip ' + ({ gold: "yellow", platinum: "black" }[cd.tier] || "red") + '">' + esc(cd.tier) + " · " + esc(cd.number) + "</span> " +
         '<span class="small">Balance ' + N(SS.cardBalance(store.all("card_txns"), cd.id)) + "</span>" : "") + '</span><button class="btn sm ghost" data-act="pos-customer-clear">✕</button></div>'
       : '<button class="custbar" data-act="pos-customer">👤 Add customer / membership card</button>';
+    var mi = itemsMap();
     el.innerHTML = head + custbar + '<div class="cart-lines">' + (S.cart.length ? S.cart.map(function (l, i) {
-      return '<div class="cl"><div><div class="nm">' + esc(l.name) + (l.variant ? ' <span class="muted">(' + esc(l.variant) + ")</span>" : "") + '</div><div class="small muted">' + N(l.price) + " each</div></div>" +
-        '<div class="pr">' + N(l.price * l.qty) + '</div><div class="qty"><button data-act="cart-dec" data-i="' + i + '">−</button><span>' + l.qty + '</span><button data-act="cart-inc" data-i="' + i + '">+</button></div>' +
-        '<div class="right"><button class="btn sm ghost" data-act="cart-del" data-i="' + i + '">Remove</button></div></div>';
+      var m = mi[l.item_id] || {};
+      return '<div class="cl"><span class="th">' + (m.photo ? '<img src="' + esc(photoSrc(m.photo)) + '" alt="">' : '<span>' + emojiFor(m, {}) + "</span>") + "</span>" +
+        '<div class="cl-n"><div class="nm">' + esc(l.name) + (l.variant ? ' <span class="cl-v">(' + esc(l.variant) + ")</span>" : "") + '</div><div class="pr">' + N(l.price * l.qty) + (l.qty > 1 ? ' <span class="cl-each">' + N(l.price) + " each</span>" : "") + "</div></div>" +
+        '<div class="qty"><button data-act="cart-dec" data-i="' + i + '" aria-label="One less">−</button><span>' + l.qty + '</span><button data-act="cart-inc" data-i="' + i + '" aria-label="One more">+</button></div>' +
+        '<button class="cl-x" data-act="cart-del" data-i="' + i + '" aria-label="Remove ' + esc(l.name) + '">✕</button></div>';
     }).join("") : '<div class="empty-cart"><div class="ec-art" aria-hidden="true"></div><b>Fresh off the grill</b><br>Tap items to add them to the order.</div>') + "</div>" +
       '<div class="cart-f"><div class="sumrow"><span>Subtotal</span><b>' + N(t.subtotal) + "</b></div>" +
-      (t.discount ? '<div class="sumrow" style="color:var(--red-d)"><span>Discount' + (S.discount.reason ? " · " + esc(S.discount.reason) : "") + '</span><b>−' + N(t.discount) + "</b></div>" : "") +
+      '<div class="sumrow disc"><span>Discount' + (S.discount && S.discount.reason ? " · " + esc(S.discount.reason) : "") + '</span><b>' + (t.discount ? "−" + N(t.discount) : N(0)) + "</b></div>" +
       '<div class="sumrow total"><span>Total</span><span>' + N(t.total) + "</span></div>" +
-      '<div class="row mt8"><button class="btn sm" data-act="pos-discount"' + (S.cart.length ? "" : " disabled") + '>% Discount</button><button class="btn sm" data-act="cart-clear"' + (S.cart.length ? "" : " disabled") + '>Clear</button><span class="grow"></span><span class="tiny muted">' + S.cart.reduce(function (a, l) { return a + l.qty; }, 0) + " items</span></div>" +
-      '<button class="paybtn" data-act="pos-pay"' + (S.cart.length ? "" : " disabled") + ">Pay " + (S.cart.length ? N(t.total) : "") + "</button></div>";
+      '<div class="row mt8"><button class="btn sm" data-act="pos-discount"' + (S.cart.length ? "" : " disabled") + '>% Discount</button><span class="grow"></span><span class="tiny">' + n + " item" + (n === 1 ? "" : "s") + "</span></div>" +
+      '<button class="paybtn" data-act="pos-pay"' + (S.cart.length ? "" : " disabled") + '><span class="pb-bag" aria-hidden="true">🛍</span>Checkout' + (S.cart.length ? " " + N(t.total) : "") + ' <span aria-hidden="true">→</span></button></div>';
   }
   function refreshTiles() { lastPosSig = posSig(); if (S.view === "pos") { var sc = $(".tiles") ? $(".tiles").scrollTop : 0; renderPOS($("#main")); if ($(".tiles")) $(".tiles").scrollTop = sc; } }
-  ACT["pos-cat"] = function (el) { S.posCat = el.getAttribute("data-id"); refreshTiles(); };
+  ACT["pos-cat"] = function (el) { S.posCat = el.getAttribute("data-id"); refreshTiles(); if ($(".tiles")) $(".tiles").scrollTop = 0; };
   ACT["pos-add"] = function (el) {
     var m = store.get("menu_items", el.getAttribute("data-id")), ss = sellNow(m);
     if (!ss.ok) return toast(ss.reason === "price" ? "This item has no price yet. A manager sets it on the Manager's Desk." : ss.reason === "86" ? SS.itemLabel(m) + " is marked unavailable (86) at this branch." : SS.itemLabel(m) + (cartQty(m.id) ? ": no more in stock (all " + cartQty(m.id) + " are in the cart)." : " is out of stock. It becomes sellable when a purchase is confirmed into stock."), "err");

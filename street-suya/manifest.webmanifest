@@ -1,14 +1,20 @@
 {
-  "name": "Street Suya — Retail & POS",
+  "id": "/QA-Document-C/street-suya/",
+  "name": "Street Suya",
   "short_name": "Street Suya",
-  "start_url": "./",
-  "scope": "./",
+  "description": "Street Suya retail & POS for Utako and Garki. Works offline.",
+  "start_url": "/QA-Document-C/street-suya/",
+  "scope": "/QA-Document-C/street-suya/",
   "display": "standalone",
+  "display_override": ["standalone"],
+  "orientation": "any",
   "background_color": "#141414",
-  "theme_color": "#E11D2E",
+  "theme_color": "#141414",
+  "lang": "en-NG",
+  "categories": ["business", "food"],
   "icons": [
-    { "src": "icon-192.png", "sizes": "192x192", "type": "image/png" },
-    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png" },
-    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+    { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "icons/maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
   ]
 }
