@@ -7,8 +7,9 @@
   "use strict";
   var TABLES = ["branches", "members", "categories", "menu_items", "ingredients", "reorder_levels", "recipe_lines", "suppliers",
     "stock_moves", "shifts", "sales", "expenses", "purchase_orders", "transfers", "stocktakes", "qa_checks", "qa_ncrs", "activity",
-    "customers", "cards", "card_txns", "complaints", "alerts", "menu_availability", "menu_changes", "settings"];
-  var DB_NAME = "street-suya", DB_VER = 4;
+    "customers", "cards", "card_txns", "complaints", "alerts", "menu_availability", "menu_changes", "settings",
+    "expense_templates", "expense_changes"];   // v1.4
+  var DB_NAME = "street-suya", DB_VER = 5;
 
   function make(opts) {
     opts = opts || {};
@@ -112,6 +113,7 @@
         st.syncing = true; emit();
         try {
           await pushAll();
+          await dueBills();
           await pullAll();
           st.lastSync = new Date().toISOString(); st.lastError = null; st.backoff = 0;
           await setMeta("lastSync", st.lastSync);
@@ -124,6 +126,13 @@
         } finally { st.syncing = false; emit(); }
       })();
       try { return await running; } finally { running = null; if (outbox.length && st.online && !st.lastError) soon(250); /* changes made while this round ran */ }
+    }
+    /* v1.4: recurring bills that came due become pending expenses on the server (also done by a 00:05 cron). Cheap and idempotent; at most every 10 min per device. */
+    var lastDue = 0;
+    async function dueBills() {
+      if (Date.now() - lastDue < 600000) return;
+      lastDue = Date.now();
+      try { await sb.rpc("expense_generate"); } catch (e) { /* the cron does it anyway */ }
     }
     var refetch = [];
     async function pushAll() {

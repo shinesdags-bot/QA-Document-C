@@ -1,7 +1,7 @@
 /* Street Suya service worker: the whole app is cached so tills open with no internet.
    App files: cache-first with background refresh. Supabase API calls are never cached (the app's own IndexedDB holds data). */
-var VERSION = "ss-v1.3.2";
-var FILES = ["./", "index.html", "app.css?v=1.3.2", "config.js?v=1.3.2", "supabase.js", "logic.js?v=1.3.2", "store.js?v=1.3.2", "app.js?v=1.3.2", "views.js?v=1.3.2",
+var VERSION = "ss-v1.4.0";
+var FILES = ["./", "index.html", "app.css?v=1.4.0", "config.js?v=1.4.0", "supabase.js", "logic.js?v=1.4.0", "store.js?v=1.4.0", "app.js?v=1.4.0", "views.js?v=1.4.0", "expenses.js?v=1.4.0", "reports.js?v=1.4.0",
   "manifest.webmanifest", "logo.png", "logo-receipt.png", "favicon.png", "apple-touch-icon.png", "icon-192.png", "icon-512.png",
   "img/balangu.jpg",  "img/burger-combo.jpg",  "img/card-classic.jpg",  "img/card-gold.jpg",  "img/card-platinum.jpg",  "img/cheesesteak-burger.jpg",  "img/chicken-burger.jpg",  "img/chicken-wings.jpg",  "img/coleslaw.jpg",  "img/drinks-bottles.jpg",  "img/fries.jpg",  "img/gizzard.jpg",  "img/green-drink.jpg",  "img/grill-combo.jpg",  "img/grill-hero.jpg",  "img/jollof-kombo.jpg",  "img/liver.jpg",  "img/plantain.jpg",  "img/rice-combo.jpg",  "img/shawarma-feature.jpg",  "img/shawarma.jpg",  "img/suya-plated.jpg",  "img/suya-rice.jpg",  "img/tozo.jpg",  "img/turkey-wings.jpg",  "img/water-biyam.jpg",  "img/zobo-drink.jpg",
   "img/vibe/hero-grill.webp", "img/vibe/stall-lights.webp", "img/vibe/suya-paper.webp", "img/vibe/jollof-shawarma.webp", "img/vibe/grill-strip.webp"];

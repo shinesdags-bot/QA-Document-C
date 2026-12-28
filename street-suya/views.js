@@ -68,7 +68,7 @@
     var low = SS.lowStock(all("stock_moves"), b, all("ingredients"), all("reorder_levels"));
     var shifts = openShifts(b);
     var up = unpriced();
-    var exps = all("expenses", function (e) { return e.branch_id === b && e.day === d; });
+    var exps = all("expenses", function (e) { return SS.expTouches(e, b) && e.day === d && e.status !== "cancelled"; });
     var ncr = all("qa_ncrs", function (n) { return n.branch_id === b && n.status === "open"; });
     var trf = all("transfers", function (t) { return (t.branch_id === b || t.from_branch === b) && (t.status === "requested" || t.status === "dispatched"); });
     var pos = all("purchase_orders", function (p) { return p.branch_id === b && PO_NEXT[p.status] && p.status !== "pending_approval"; });
@@ -94,7 +94,7 @@
         stats: [["Sales today", N(sum.revenue), sum.count + " order" + (sum.count === 1 ? "" : "s")], ["Tills open", shifts.length, shifts.length ? shifts.map(function (s) { return "Till " + esc(s.till); }).join(", ") : "none yet"], ["To do", todo.length, todo.length ? "waiting on you" : "all clear"]] }) +
       '<div class="grid4">' + kpi("Sales today", N(sum.revenue), sum.count + " orders", "var(--red)") + kpi("Open shifts", shifts.length, shifts.map(function (s) { return "Till " + esc(s.till); }).join(", ") || "none", "var(--yellow)") +
       kpi("Low stock", low.length, low.length ? esc(low.slice(0, 3).map(function (x) { return x.ingredient.name; }).join(", ")) : "all fine", "#7C3AED") + kpi("Expenses today", N(sum.expenses), exps.length + " entries", "#0EA5E9") + "</div>" +
-      '<div class="mt">' + poApprovalCard(b) + "</div>" +
+      '<div class="mt">' + poApprovalCard(b) + "</div>" + (window.EXP && SS.SCREENS.expenses.indexOf(role()) >= 0 ? '<div class="mt">' + window.EXP.approvalCard(b) + "</div>" : "") +
       '<div class="grid2 mt"><div class="card"><h3>📝 To do <span class="chip ' + (todo.length ? "red" : "green") + '" style="margin-left:auto">' + todo.length + "</span></h3>" + (todo.length ? '<ul class="list-plain">' + todo.join("") + "</ul>" : emptyBrand("<b>Nothing waiting.</b><br>The grill is hot and the desk is clear. 🎉", "suya-paper.webp")) + "</div>" +
       '<div class="col"><div class="card"><h3>👥 Staff on duty</h3>' + (Object.keys(onDuty).length ? '<ul class="list-plain">' + Object.keys(onDuty).map(function (id) {
         var m = get("members", id) || {}, s = onDuty[id];
@@ -102,11 +102,11 @@
           (s.till ? '<span class="chip green">Till ' + esc(s.till) + " since " + U.fmtTime(s.opened_at) + "</span>" : '<span class="small muted">seen ' + U.fmtTime(s.lastSeen) + "</span>") + "</li>"; }).join("") + "</ul>" : emptyBrand("<b>No one on the till yet today.</b><br>Staff appear here when they open a shift or unlock a till.", "stall-lights.webp")) + "</div>" +
       '<div class="card"><h3>📉 Low stock</h3>' + (low.length ? '<table class="t"><tr><th>Ingredient</th><th class="num">On hand</th><th class="num">Reorder at</th><th></th></tr>' + low.map(function (x) {
         return "<tr><td>" + esc(x.ingredient.name) + '</td><td class="num">' + SS.qtyFmt(x.qty, x.ingredient.unit) + '</td><td class="num">' + SS.qtyFmt(x.level, x.ingredient.unit) + "</td><td>" + chipStatus(x.status === "negative" ? "rejected" : x.status === "out" ? "void" : "pending").replace(/>[^<]*</, ">" + x.status + "<") + "</td></tr>"; }).join("") + "</table>" : '<p class="muted">Nothing below its reorder level. Set reorder levels in Inventory.</p>') + "</div></div></div>" +
-      '<div class="grid2 mt"><div class="card"><h3>💸 Expenses today' + (is("manager") ? '<button class="btn sm red" style="margin-left:auto" data-act="exp-add">+ Expense</button>' : "") + "</h3>" + expTable(exps) + "</div>" +
+      '<div class="grid2 mt"><div class="card"><h3>💸 Expenses today' + (SS.expCan("direct", S.actor) ? '<button class="btn sm red" style="margin-left:auto" data-act="exp-new" data-k="direct">+ Direct expense</button>' : "") + (SS.expCan("indirect", S.actor) ? '<button class="btn sm" data-act="exp-new" data-k="indirect">+ Indirect</button>' : "") + "</h3>" + expTable(exps) + "</div>" +
       '<div class="card"><h3>🏷️ Menu prices' + (is("manager") ? '<button class="btn sm" style="margin-left:auto" data-act="go" data-v="menu">All items</button>' : "") + '</h3><div class="small muted mb">One price list for both branches. Items without a price cannot be sold.</div>' +
       '<table class="t"><tr><th>Item</th><th class="num">Price</th><th></th></tr>' + all("menu_items", function (m) { return m.active !== false; }).sort(function (a, b) { return (a.price == null ? -1 : 0) - (b.price == null ? -1 : 0) || a.sort - b.sort; }).slice(0, 12).map(function (m) {
         return "<tr><td>" + esc(SS.itemLabel(m)) + '</td><td class="num">' + (m.price == null ? '<span class="chip red">not set</span>' : N(m.price)) + "</td><td>" + (is("manager") ? '<button class="btn sm" data-act="desk-price" data-id="' + m.id + '">Edit</button>' : "") + "</td></tr>"; }).join("") + "</table></div></div>" +
-      (is("manager") ? '<div class="card mt"><h3>⚙️ Approval limits</h3>' + limitsForm() + "</div>" : "");
+      (is("manager") ? '<div class="card mt"><h3>⚙️ Approval limits<button class="btn sm" style="margin-left:auto" data-act="go" data-v="access">🔐 Roles &amp; access</button></h3>' + limitsForm() + "</div>" : "");
   }
   function limitsForm() {
     var L = U.limits();
@@ -121,10 +121,11 @@
     await st().sync(); U.toast("Limits saved.", "ok");
   };
   function expTable(list) {
-    return list.length ? '<table class="t"><tr><th>Day</th><th>Category</th><th>Note</th><th>Paid</th><th class="num">Amount</th></tr>' + list.sort(function (a, b) { return a.day < b.day ? 1 : -1; }).map(function (e) {
-      return "<tr><td>" + U.fmtDate(e.day) + "</td><td>" + esc(e.category) + '</td><td class="small">' + esc(e.note) + "</td><td>" + esc(e.method) + '</td><td class="num">' + N(e.amount) + "</td></tr>"; }).join("") + "</table>" : '<p class="muted">No expenses.</p>';
+    return list.length ? '<table class="t"><tr><th>Day</th><th>Category</th><th>Description</th><th>Paid by</th><th class="num">Amount</th><th>Status</th></tr>' + list.sort(function (a, b) { return a.day < b.day ? 1 : -1; }).map(function (e) {
+      return '<tr data-act="exp-open" data-id="' + esc(e.id) + '" style="cursor:pointer"><td>' + U.fmtDate(e.day) + "</td><td>" + esc(SS.expCatLabel(e.category)) + (e.shared ? ' <span class="chip yellow">shared</span>' : "") + '</td><td class="small">' + esc(e.description || e.note || "") + "</td><td>" + esc(SS.METHOD_LABEL[e.method] || e.method) + '</td><td class="num">' + N(e.shared ? SS.expShare(e, S.branch) : e.amount) + '</td><td><span class="chip ' + ({ pending: "amber", approved: "blue", rejected: "red", paid: "green" }[e.status] || "") + '">' + esc(SS.EXP_STATUS[e.status] || e.status || "") + "</span></td></tr>"; }).join("") + "</table>" : '<p class="muted">No expenses.</p>';
   }
-  ACT["exp-add"] = function () {
+  ACT["exp-add"] = function () { return ACT["exp-new"]({ getAttribute: function () { return "direct"; } }); };
+  ACT["exp-add-v1"] = function () {
     var sh = all("shifts", function (s) { return s.branch_id === S.branch && s.status === "open" && s.till === st().getMeta("device").short; })[0];
     var o = U.modal("New expense — " + esc(bname(S.branch)), '<div class="grid2"><label class="f">Category<select class="in" id="ec">' + ["Gas / charcoal", "Fuel / generator", "Transport", "Market purchase", "Repairs", "Cleaning", "Salaries / wages", "Rent", "Utilities", "Packaging", "Other"].map(function (c) { return "<option>" + c + "</option>"; }).join("") +
       '</select></label><label class="f">Amount (₦)<input class="in" id="ea" type="number" min="0" inputmode="numeric"></label><label class="f">Paid by<select class="in" id="em"><option value="cash">Cash' + (sh ? " (from till " + esc(sh.till) + ")" : "") + '</option><option value="transfer">Transfer</option><option value="card">Card</option></select></label>' +
@@ -453,11 +454,11 @@
     var list = U.myAlerts(), unread = list.filter(function (a) { return !a.read_at; }).length;
     main.innerHTML = pageH("🔔 Alerts", "Your alerts on this device · they also arrive offline once this till has synced", unread ? '<button class="btn" data-act="al-read-all">Mark all read</button>' : "") +
       '<div class="card" style="padding:0">' + (list.length ? '<ul class="alert-list">' + list.slice(0, 200).map(function (a) {
-        var p = a.ref_table === "purchase_orders" ? get("purchase_orders", a.ref_id) : null;
-        return '<li class="' + (a.read_at ? "" : "unread") + '" data-act="al-open" data-id="' + esc(a.id) + '">' + (a.read_at ? '<span style="width:10px"></span>' : '<span class="dot"></span>') + '<span class="ico">' + (/rejected|failed|SHORT|cancelled/.test(a.title) ? "⛔" : /approved|in stock/.test(a.title) ? "✅" : /QA/.test(a.title) ? "🧪" : "🧾") + '</span><span class="grow"><div class="ttl">' + esc(a.title) + '</div><div class="small muted">' + esc(a.body) + "</div></span>" +
-          '<span class="small muted nowrap">' + (a.branch_id ? esc(bname(a.branch_id)) + " · " : "") + U.fmtDT(a.at) + "<br>" + (p ? poChip(p.status) : "") + "</span></li>"; }).join("") + "</ul>" : '<div style="padding:18px">' + emptyBrand("<b>No alerts yet.</b><br>Purchase lists and approvals that need you will land here, even offline.", "hero-grill.webp") + "</div>") + "</div>";
+        var p = a.ref_table === "purchase_orders" ? get("purchase_orders", a.ref_id) : null, ex = a.ref_table === "expenses" ? get("expenses", a.ref_id) : null;
+        return '<li class="' + (a.read_at ? "" : "unread") + '" data-act="al-open" data-id="' + esc(a.id) + '">' + (a.read_at ? '<span style="width:10px"></span>' : '<span class="dot"></span>') + '<span class="ico">' + (/rejected|failed|SHORT|cancelled|withdrawn/.test(a.title) ? "⛔" : /approved|in stock|paid/.test(a.title) ? "✅" : /QA/.test(a.title) ? "🧪" : a.ref_table === "expenses" ? "💸" : "🧾") + '</span><span class="grow"><div class="ttl">' + esc(a.title) + '</div><div class="small muted">' + esc(a.body) + "</div></span>" +
+          '<span class="small muted nowrap">' + (a.branch_id ? esc(bname(a.branch_id)) + " · " : "") + U.fmtDT(a.at) + "<br>" + (p ? poChip(p.status) : "") + (ex ? '<span class="chip ' + ({ pending: "amber", approved: "blue", rejected: "red", paid: "green" }[ex.status] || "") + '">' + esc(SS.EXP_STATUS[ex.status] || ex.status) + "</span>" : "") + "</span></li>"; }).join("") + "</ul>" : '<div style="padding:18px">' + emptyBrand("<b>No alerts yet.</b><br>Purchase lists, expenses and approvals that need you will land here, even offline.", "hero-grill.webp") + "</div>") + "</div>";
   }
-  ACT["al-open"] = async function (el) { var a = get("alerts", el.getAttribute("data-id")); if (!a) return; await U.markRead([a.id]); if (a.ref_table === "purchase_orders") poOpen(a.ref_id); rerender(); };
+  ACT["al-open"] = async function (el) { var a = get("alerts", el.getAttribute("data-id")); if (!a) return; await U.markRead([a.id]); if (a.ref_table === "purchase_orders") poOpen(a.ref_id); rerender(); if (a.ref_table === "expenses" && window.EXP) window.EXP.open(a.ref_id); };
   ACT["al-read-all"] = async function () { await U.markRead(U.myAlerts().filter(function (a) { return !a.read_at; }).map(function (a) { return a.id; })); rerender(); };
   function poApprovalCard(branchFilter) {
     var pend = all("purchase_orders", function (p) { return p.status === "pending_approval" && (!branchFilter || p.branch_id === branchFilter); }).sort(function (a, b) { return (a.raised_at || "") < (b.raised_at || "") ? -1 : 1; });
@@ -613,27 +614,35 @@
 
   /* ======================= FINANCE ======================= */
   function finance(main) {
+    var ftab = vs("fiTab", "overview"), ftabs = tabsHtml("fiTab", [["overview", "📈 Overview"], ["indirect", "🏢 Indirect expenses"], ["recurring", "🔁 Recurring bills"]], "overview");
+    if (ftab !== "overview" && window.EXP) {
+      main.innerHTML = pageH("Finance", ftab === "indirect" ? "Overheads: electricity / NEPA, diesel, water, internet, rent, maintenance, cleaning, security, waste, licences, salaries, bank charges. Each one waits for the Accountant's approval." : "Bills that repeat every week or month.",
+        '<div class="row">' + (SS.REPORTS.finance.indexOf(role()) >= 0 ? '<button class="btn" data-act="go" data-v="reports">📑 Financial report</button>' : "") + "</div>") + ftabs + (ftab === "indirect" ? window.EXP.indirectHtml() : window.EXP.recurringHtml());
+      return;
+    }
     var t = U.today(), from = vs("finFrom", t.slice(0, 8) + "01"), to = vs("finTo", t), br = vs("finB", full() ? "" : S.branch);
     if (!full()) br = S.branch;
     var c = costs(), rl = all("recipe_lines");
     var sum = SS.summary({ sales: all("sales"), expenses: all("expenses"), recipeLines: rl, costs: c, branch: br || null, from: from, to: to });
     var days = Object.keys(sum.byDay).sort();
     var shifts = all("shifts", function (s) { return s.status === "closed" && (!br || s.branch_id === br) && s.closed_at && SS.lagosDay(s.closed_at) >= from && SS.lagosDay(s.closed_at) <= to; }).sort(function (a, b) { return a.closed_at < b.closed_at ? 1 : -1; });
-    var exps = all("expenses", function (e) { return (!br || e.branch_id === br) && e.day >= from && e.day <= to; });
+    var exps = all("expenses", function (e) { return SS.expTouches(e, br || null) && e.day >= from && e.day <= to && e.status !== "cancelled"; });
     var topups = all("card_txns", function (x) { return x.kind === "topup" && (!br || x.branch_id === br) && x.day >= from && x.day <= to; }).reduce(function (a, x) { return a + +x.amount; }, 0);
-    main.innerHTML = pageH("Finance", "Revenue, costs and cash. Prices are the menu board; COGS uses draft recipes × latest purchase cost.",
+    var pl = SS.pnl({ sales: all("sales"), expenses: all("expenses"), purchases: all("purchase_orders"), branch: br || null, from: from, to: to });
+    main.innerHTML = pageH("Finance", "Revenue, costs and cash. Profit uses approved expenses (direct incl. purchases, then indirect); recipe COGS is an estimate from draft recipes.",
       '<div class="row">' + (full() ? '<select class="in" style="width:180px" data-change="fin-b">' + branchOpts(br, true) + "</select>" : '<span class="branch-chip">' + esc(bname(br)) + "</span>") +
       '<input class="in" type="date" style="width:160px" value="' + from + '" data-change="fin-from"><span>to</span><input class="in" type="date" style="width:160px" value="' + to + '" data-change="fin-to"><button class="btn" data-act="fin-csv">⬇ Sales CSV</button><button class="btn" data-act="fin-csv-day">⬇ Daily CSV</button></div>') +
-      (sum.legacy ? '<div class="banner blue">Includes ' + sum.legacy + " sales imported from the old app (recorded prices, no stock or COGS).</div>" : "") +
+      ftabs + (sum.legacy ? '<div class="banner blue">Includes ' + sum.legacy + " sales imported from the old app (recorded prices, no stock or COGS).</div>" : "") +
       (sum.cogsMissing ? '<div class="banner amber">Some ingredients have no cost yet, so COGS is understated. Costs come from QA-passed purchases (or set them in Menu → Ingredients).</div>' : "") +
       '<div class="grid4">' + kpi("Revenue", N(sum.revenue), sum.count + " orders · avg " + N(sum.count ? sum.revenue / sum.count : 0), "var(--red)") + kpi("COGS", N(sum.cogs), "from recipes", "#EA580C") + kpi("Gross profit", N(sum.gross), sum.revenue ? Math.round(100 * sum.gross / sum.revenue) + "% margin" : "", "var(--green)") +
-      kpi("Net after expenses", N(sum.net), "expenses " + N(sum.expenses), sum.net >= 0 ? "#0EA5E9" : "var(--red)") + "</div>" +
+      kpi("Net profit (approved expenses)", N(pl.net), "direct " + N(pl.direct) + " · indirect " + N(pl.indirect) + (pl.pending.length ? " · " + pl.pending.length + " awaiting approval" : ""), pl.net >= 0 ? "#0EA5E9" : "var(--red)") + "</div>" +
       '<div class="grid4 mt">' + kpi("Cash", N(sum.byMethod.cash), "", "#16A34A") + kpi("Transfer", N(sum.byMethod.transfer), "", "#2563EB") + kpi("POS card", N(sum.byMethod.card), "", "#7C3AED") + kpi("Membership card", N(sum.byMethod.member || 0), "card top-ups in period " + N(topups), "var(--yellow)") + "</div>" +
       '<div class="card mt"><h3>📈 Revenue by day</h3>' + (days.length ? bars(days.map(function (d) { return { label: d, short: d.slice(8), v: sum.byDay[d].revenue }; })) : '<p class="muted">No sales in this period.</p>') + "</div>" +
       '<div class="grid2 mt"><div class="card"><h3>📅 Daily</h3><table class="t"><tr><th>Day</th><th class="num">Orders</th><th class="num">Revenue</th><th class="num">COGS</th><th class="num">Expenses</th></tr>' + days.slice().reverse().map(function (d) { var x = sum.byDay[d]; return "<tr><td>" + U.fmtDate(d) + '</td><td class="num">' + x.count + '</td><td class="num">' + N(x.revenue) + '</td><td class="num">' + N(x.cogs) + '</td><td class="num">' + N(x.expenses || 0) + "</td></tr>"; }).join("") + "</table></div>" +
       '<div class="card"><h3>💰 Cash per shift</h3>' + (shifts.length ? '<table class="t"><tr><th>Closed</th><th>Branch · till</th><th>By</th><th class="num">Expected</th><th class="num">Counted</th><th class="num">Variance</th><th></th></tr>' + shifts.map(function (s) {
         return '<tr><td class="small">' + U.fmtDT(s.closed_at) + "</td><td>" + esc(bname(s.branch_id)) + " · " + esc(s.till) + "</td><td>" + esc(U.memberName(s.closed_by)) + '</td><td class="num">' + N(s.expected_cash) + '</td><td class="num">' + N(s.counted_cash) + '</td><td class="num ' + (+s.variance < 0 ? "down" : +s.variance > 0 ? "up" : "") + '">' + N(s.variance) + '</td><td><button class="btn sm" data-act="fin-shift" data-id="' + s.id + '">Print</button></td></tr>'; }).join("") + "</table>" : '<p class="muted">No closed shifts in this period.</p>') + "</div></div>" +
-      '<div class="card mt"><h3>💸 Expenses' + (is("manager") ? '<button class="btn sm red" style="margin-left:auto" data-act="exp-add">+ Expense</button>' : "") + "</h3>" + expTable(exps) + "</div>";
+      (window.EXP ? '<div class="mt">' + window.EXP.approvalCard(br || null) + "</div>" : "") +
+      '<div class="card mt"><h3>💸 Expenses in this period' + (SS.expCan("direct", S.actor) ? '<button class="btn sm red" style="margin-left:auto" data-act="exp-new" data-k="direct">+ Direct</button>' : "") + (SS.expCan("indirect", S.actor) ? '<button class="btn sm" data-act="exp-new" data-k="indirect">+ Indirect</button>' : "") + "</h3>" + expTable(exps) + "</div>";
   }
   CHANGE["fin-b"] = function (el) { S.viewState.finB = el.value; rerender(); };
   CHANGE["fin-from"] = function (el) { S.viewState.finFrom = el.value; rerender(); };
@@ -691,14 +700,14 @@
     var st0 = st().status();
     var tdAll = cols.reduce(function (a, x) { return { r: a.r + x.td.revenue, n: a.n + x.td.count }; }, { r: 0, n: 0 });
     main.innerHTML = heroBanner({ img: "hero-grill.webp", pos: "center 62%", kicker: "CEO dashboard · Street Suya", sub: "Both branches side by side · today " + U.fmtDate(t) + " · " + (st0.online ? "live (synced " + (st0.lastSync ? U.fmtTime(st0.lastSync) : "—") + ")" : "offline: showing what this device last synced") + ' · this till: <b>' + esc(bname(S.branch)) + "</b>",
-        right: '<button class="btn yellow" data-act="go" data-v="finance">Finance →</button>',
+        right: '<button class="btn yellow" data-act="go" data-v="reports">📑 Reports</button><button class="btn yellow" data-act="go" data-v="finance">Finance →</button>',
         stats: cols.map(function (x) { return [esc(x.b.name) + " today", N(x.td.revenue), x.td.count + " order" + (x.td.count === 1 ? "" : "s")]; }).concat([["Both branches", N(tdAll.r), tdAll.n + " order" + (tdAll.n === 1 ? "" : "s")]]) }) +
       '<div class="grid2">' + cols.map(function (x) {
         return '<div class="card branch-col" style="border-top:6px solid ' + x.col + '"><h3>📍 ' + esc(x.b.name) + (x.b.is_central ? ' <span class="chip black">central store</span>' : "") + '<span class="chip ' + (x.shiftsOpen ? "green" : "") + '">' + (x.shiftsOpen ? x.shiftsOpen + " till(s) open" : "closed") + "</span></h3>" +
           '<div class="grid3">' + kpi("Today", N(x.td.revenue), x.td.count + " orders", x.col) + kpi("This month", N(x.mo.revenue), x.mo.count + " orders", x.col) + kpi("Gross profit (month)", N(x.mo.gross), "COGS " + N(x.mo.cogs) + (x.mo.legacy ? " · " + x.mo.legacy + " imported sales have no cost data" : ""), "var(--green)") +
           kpi("Avg ticket today", N(x.td.count ? x.td.revenue / x.td.count : 0), "", "#0EA5E9") + kpi("Stock value", N(x.sv), x.low.length + " low", "#7C3AED") + kpi("QA today", x.qaDone + "/" + SS.DAILY_REQUIRED.length, x.qaFail ? '<span class="down">' + x.qaFail + " failed</span>" : "checks done", x.qaFail ? "var(--red)" : "var(--green)") + "</div>" +
           '<div class="small muted mt8">Today: cash ' + N(x.td.byMethod.cash) + " · transfer " + N(x.td.byMethod.transfer) + " · POS " + N(x.td.byMethod.card) + " · member " + N(x.td.byMethod.member || 0) + "</div></div>"; }).join("") + "</div>" +
-      '<div class="mt">' + poApprovalCard(null) + "</div>" +
+      '<div class="mt">' + poApprovalCard(null) + "</div>" + (window.EXP ? '<div class="mt">' + window.EXP.approvalCard(null) + "</div>" : "") +
       '<div class="grid2 mt"><div class="card"><h3>📊 Last 14 days</h3><div class="bars" style="height:170px">' + days.map(function (d, i) {
         var mx = Math.max.apply(null, daily[0].concat(daily[1] || [], [1]));
         return '<div class="b"><div class="duo">' + daily.map(function (arr, k) { return '<i title="' + esc(cols[k].b.name + " " + d + ": " + N(arr[i])) + '" style="height:' + Math.max(1, 100 * arr[i] / mx) + "%;background:" + cols[k].col + ';border-radius:4px 4px 0 0"></i>'; }).join("") + "</div></div>"; }).join("") +
@@ -1001,7 +1010,7 @@
     if (!full()) ms = ms.filter(function (m) { return m.status === "pending" || (m.branches || []).some(function (b) { return U.worksAt(S.actor, b); }); });
     var pend = ms.filter(function (m) { return m.status === "pending"; });
     main.innerHTML = pageH("Staff & access", "Admin, CEO and Accountant see both branches. Everyone else works at the branches ticked for them; cashiers can work at both.",
-      '<button class="btn" data-act="staff-till">+ Till-only staff (PIN, no email)</button><button class="btn red" data-act="staff-invite">+ Invite by email</button>') +
+      '<button class="btn" data-act="go" data-v="access">🔐 Roles &amp; access</button><button class="btn" data-act="staff-till">+ Till-only staff (PIN, no email)</button><button class="btn red" data-act="staff-invite">+ Invite by email</button>') +
       (pend.length ? '<div class="banner amber">' + pend.length + " new sign-up" + (pend.length > 1 ? "s" : "") + " waiting for approval.</div>" : "") +
       '<div class="card"><table class="t"><tr><th>Name</th><th>Email</th><th>Role</th><th>Branches</th><th>PIN</th><th>Status</th><th></th></tr>' + ms.map(function (m) {
         return '<tr><td><div class="row" style="gap:8px"><div class="avatar" style="background:' + U.colourFor(m) + ';width:30px;height:30px;font-size:12px">' + esc(U.initials(m.full_name || m.email)) + "</div><b>" + esc(m.full_name || "—") + "</b>" + (m.is_owner ? ' <span class="chip black">owner</span>' : "") + '</div></td><td class="small">' + esc(m.email || "till only") + "</td><td>" + esc(U.ROLE_LABEL[m.role] || "—") +
@@ -1058,5 +1067,8 @@
     };
   };
 
+  /* v1.4: helpers shared with expenses.js / reports.js */
+  window.UI.V = { pageH: pageH, tabsHtml: tabsHtml, kpi: kpi, emptyBrand: emptyBrand, heroBanner: heroBanner, download: download, compressPhoto: compressPhoto, bars: bars,
+    rerender: rerender, chipStatus: chipStatus, costs: costs, poChip: poChip, PAL: U.PALETTE, BCOL: BCOL, unpriced: unpriced, openShifts: openShifts };
   window.VIEWS = { alerts: alertsView, desk: desk, inventory: inventory, purchases: purchases, transfers: transfers, customers: customers, finance: finance, ceo: ceo, qa: qa, menu: menu, staff: staff };
 })();

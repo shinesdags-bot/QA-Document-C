@@ -329,3 +329,63 @@ tr.short td{background:#FFF1F2}
   linear-gradient(180deg,rgba(10,6,5,.80) 0,rgba(10,6,5,.50) 30%,rgba(10,6,5,.35) 47%,rgba(10,6,5,.04) 60%,rgba(10,6,5,.06) 68%,rgba(10,6,5,.9) 100%)}
 .hero-gate .gs-top{text-shadow:0 0 22px rgba(0,0,0,.95),0 0 8px rgba(0,0,0,.85),0 2px 4px rgba(0,0,0,.9)}
 .hero-gate .gs-top img,.hero-gate .gs-tag{text-shadow:none}
+
+/* ---------- v1.4 (Dec 28, 2026): expenses, reports, roles & access ---------- */
+.exp-t tr.exp-row{cursor:pointer}
+.exp-t tr.tot td{border-top:2px solid var(--line);background:#FFFBF2}
+.exp-amt{font-size:26px;font-weight:850;letter-spacing:-.02em}
+table.kv th{width:110px;text-transform:none;letter-spacing:0;font-size:12.5px;border-bottom:1px solid var(--line)}
+.split-box{grid-column:1 / -1;background:var(--yellow-l);border-radius:12px;padding:10px 12px}
+.split-box .row{align-items:flex-end} .split-box .f{max-width:160px}
+.rp-ctl{margin-bottom:14px}
+.rep{background:#fff;border-radius:var(--radius);box-shadow:var(--shadow);border:1px solid #F1ECE4;padding:22px 26px}
+.rep-head{display:flex;gap:16px;align-items:center;border-bottom:4px solid var(--red);box-shadow:0 2px 0 var(--yellow);padding-bottom:12px;margin-bottom:16px}
+.rep-head img{width:64px;height:64px;object-fit:contain}
+.rep-head h2{font-size:24px} .rep-kicker{font-size:12px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:var(--red-d)}
+.rsec{margin-top:18px;break-inside:auto} .rsec h3{font-size:15.5px;margin:0 0 8px;padding-bottom:6px;border-bottom:1px solid var(--line)}
+.rep .grid2 .rsec{margin-top:18px}
+.rep .rk{margin-top:6px}
+ul.heads{margin:0;padding-left:20px} ul.heads li{margin:3px 0;font-weight:600}
+table.rt{font-size:13px} table.rt td,table.rt th{padding:6px 8px}
+table.rt tr.sub td{color:#555;font-size:12.5px;padding-top:3px;padding-bottom:3px}
+table.rt tr.strong td{font-weight:800;background:#FFFBF2} table.rt tr.total td{border-top:2px solid var(--black);font-size:14.5px}
+.rbars{display:flex;align-items:flex-end;gap:3px;height:120px;margin:8px 0 10px;padding:0 2px;border-bottom:1px solid var(--line)}
+.rbars .rb{flex:1;display:flex;align-items:flex-end;gap:1px;height:100%;position:relative;padding-bottom:16px}
+.rbars .rb i{flex:1;border-radius:3px 3px 0 0;min-height:1px}
+.rbars .rb span{position:absolute;bottom:0;left:0;right:0;text-align:center;font-size:10px;color:var(--muted)}
+.acc-legend{margin-bottom:10px;line-height:2}
+.acc-wrap{overflow-x:auto}
+table.acc{border-collapse:separate;border-spacing:2px;font-size:11.5px;width:100%}
+table.acc th{font-size:10.5px;font-weight:750;color:#444;vertical-align:bottom;padding:2px;height:118px;white-space:nowrap}
+table.acc th span{display:inline-block;writing-mode:vertical-rl;transform:rotate(180deg);text-align:left}
+table.acc th.acc-role{height:auto;writing-mode:horizontal-tb;text-align:left;white-space:nowrap;padding-right:8px;font-size:12px;vertical-align:middle}
+table.acc td{text-align:center;border-radius:6px;padding:5px 2px;font-weight:750;min-width:44px}
+.lv{display:inline-block;border-radius:6px;padding:1px 7px;font-weight:750}
+.lv.full{background:#16A34A;color:#fff} .lv.appr{background:#FFC20E;color:#3a2a00} .lv.rec{background:#E11D2E;color:#fff} .lv.view{background:#E8EFFE;color:#1d4ed8} .lv.none{background:#F3F1EC;color:#a8a29e}
+td.lv{display:table-cell}
+.page-break{height:0}
+@media print{
+  html{background:#fff!important}
+  #print-area .rep-print{box-shadow:none;border:0;border-radius:0;padding:0;font-size:11px}
+  #print-area .rep-print .kpi{box-shadow:none;border:1px solid #ddd;padding:8px 10px} #print-area .rep-print .kpi .v{font-size:17px}
+  #print-area .rep-print .grid4{gap:8px} #print-area .rep-print .grid2{gap:12px}
+  #print-area .rep-print table.rt{font-size:10px} #print-area .rep-print table.rt td,#print-area .rep-print table.rt th{padding:3px 5px}
+  #print-area .rep-print tr{break-inside:avoid} #print-area .rep-print h3{break-after:avoid}
+  #print-area .rep-print .rsec{margin-top:10px}
+  #print-area .rep-print .rbars{height:80px}
+  #print-area .rep-print .page-break{break-before:page}
+  #print-area .rep-print table.acc th.acc-role{height:auto;font-size:9px}
+  #print-area .rep-print .acc-wrap{overflow:visible}
+  #print-area .rep-print table.acc{table-layout:fixed;width:100%;border-spacing:1px}
+  #print-area .rep-print table.acc th.acc-role{width:80px;font-size:8px}
+  #print-area .rep-print table.acc td{font-size:7px;padding:2px 0;border-radius:3px}
+  #print-area .rep-print table.acc th:not(.acc-role){font-size:7px;height:118px;overflow:hidden}
+  #print-area .rep-print .chip{border:1px solid #ccc}
+  #print-area .rep-print *{-webkit-print-color-adjust:exact;print-color-adjust:exact}
+  .no-print{display:none!important}
+}
+/* v1.4: 13 screens for full roles fit one row at 1280 */
+.nav{gap:1px}.nav a{font-size:13px;padding:8px 8px}
+.exp-grid{display:grid;grid-template-columns:1fr 230px;gap:18px;align-items:start}
+.receipt-ph.exp-rc{max-height:300px}
+table.acc td{min-width:0;font-size:11px;padding:5px 1px} table.acc th{font-size:10px}

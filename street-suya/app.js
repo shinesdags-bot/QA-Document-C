@@ -7,19 +7,24 @@
   };
   var F = ["admin", "ceo", "accountant"];
   function with_(x) { return F.concat(x); }
+  /* screens and who opens them: one definition (logic.js SS.SCREENS), also used by the Roles & access matrix */
+  var SC = SS.SCREENS;
   var VIEWS = [
-    ["pos", "🍢 POS", with_(["manager", "supervisor", "cashier", "customer_rep"])],
-    ["desk", "🗂️ Manager's Desk", with_(["manager", "supervisor"])],
-    ["inventory", "📦 Inventory", with_(["manager", "supervisor", "inventory_officer", "purchaser", "qa_manager"])],
-    ["purchases", "🚚 Purchases", with_(["manager", "purchaser", "inventory_officer", "qa_manager", "qa_assistant"])],
-    ["transfers", "🔁 Transfers", with_(["manager", "inventory_officer"])],
-    ["customers", "💳 Customers", with_(["manager", "supervisor", "cashier", "customer_rep"])],
-    ["finance", "💰 Finance", with_(["manager"])],
-    ["ceo", "📊 CEO", F],
-    ["qa", "✅ QA", with_(["manager", "supervisor", "qa_manager", "qa_assistant"])],
-    ["menu", "📋 Menu", with_(["manager"])],
-    ["staff", "👥 Staff", with_(["manager"])],
-    ["alerts", "🔔 Alerts", with_(["manager", "supervisor", "cashier", "qa_manager", "qa_assistant", "customer_rep", "inventory_officer", "purchaser"]), "hidden"]   // opened from the bell
+    ["pos", "🍢 POS", SC.pos],
+    ["desk", "🗂️ Manager's Desk", SC.desk],
+    ["inventory", "📦 Inventory", SC.inventory],
+    ["purchases", "🚚 Purchases", SC.purchases],
+    ["transfers", "🔁 Transfers", SC.transfers],
+    ["customers", "💳 Customers", SC.customers],
+    ["expenses", "🧾 Expenses", SC.expenses],
+    ["finance", "💰 Finance", SC.finance],
+    ["reports", "📑 Reports", SC.reports],
+    ["ceo", "📊 CEO", SC.ceo],
+    ["qa", "✅ QA", SC.qa],
+    ["menu", "📋 Menu", SC.menu],
+    ["staff", "👥 Staff", SC.staff],
+    ["access", "🔐 Roles & access", SC.access, "hidden"],   // opened from Manager's Desk / Staff
+    ["alerts", "🔔 Alerts", SC.alerts, "hidden"]   // opened from the bell
   ];
   var ROLE_LABEL = { admin: "Admin", ceo: "CEO", accountant: "Accountant", manager: "Manager", supervisor: "Supervisor", cashier: "Cashier",
     qa_manager: "QA Manager", qa_assistant: "QA Assistant", customer_rep: "Customer Rep", inventory_officer: "Inventory Officer", purchaser: "Purchaser" };

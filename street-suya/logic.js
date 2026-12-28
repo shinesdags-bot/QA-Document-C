@@ -235,10 +235,11 @@
       });
       if (o.recipeLines && s.source !== "legacy") { var c = saleCogs(s, o.recipeLines, o.costs || {}); res.cogs += c.cogs; d.cogs += c.cogs; if (c.missing) res.cogsMissing = true; }
     });
+    // v1.4: only approved/paid expenses count; a shared bill counts its branch share
     (o.expenses || []).forEach(function (e) {
-      if (e.deleted || (o.branch && e.branch_id !== o.branch) || !inRange(e.day, o.from, o.to)) return;
-      res.expenses += +e.amount;
-      var d = res.byDay[e.day] || (res.byDay[e.day] = { revenue: 0, count: 0, cogs: 0 }); d.expenses = (d.expenses || 0) + (+e.amount);
+      if (e.deleted || !inRange(e.day, o.from, o.to) || !expTouches(e, o.branch) || (e.status && e.status !== "approved" && e.status !== "paid")) return;
+      var a = expShare(e, o.branch); res.expenses += a;
+      var d = res.byDay[e.day] || (res.byDay[e.day] = { revenue: 0, count: 0, cogs: 0 }); d.expenses = (d.expenses || 0) + a;
     });
     res.revenue = round(res.revenue); res.cogs = round(res.cogs); res.expenses = round(res.expenses);
     res.gross = round(res.revenue - res.cogs); res.net = round(res.gross - res.expenses);
@@ -256,7 +257,7 @@
       (s.payments || []).forEach(function (p) { byMethod[p.method] = (byMethod[p.method] || 0) + (+p.amount || 0); if (p.method === "cash") cash += +p.amount || 0; });
     });
     var exp = 0;
-    (expenses || []).forEach(function (e) { if (e.shift_id === shift.id && e.method === "cash" && !e.deleted) exp += +e.amount; });
+    (expenses || []).forEach(function (e) { if (e.shift_id === shift.id && e.method === "cash" && !e.deleted && e.status !== "cancelled") exp += +e.amount; });   // cash that left the till (a withdrawn entry never did)
     return { sales: n, total: round(total), byMethod: byMethod, cashExpenses: round(exp), topups: round(topups), topupCash: round(topCash), expected: round((+shift.opening_float || 0) + cash + topCash - exp) };
   }
 
@@ -353,13 +354,281 @@
     return { ok: true, offline: true, balance: o.localBalance };
   }
 
+  /* ================= v1.4 (Dec 28, 2026): expenses, P&L, reports, roles & access ================= */
+  /* expense categories — same ids as the server's suya.exp_categories() (sql/08) */
+  var EXP_CATS = {
+    direct: [["meat_ingredients", "Meat & ingredients (bought outside purchase lists)"], ["charcoal", "Charcoal"], ["cooking_gas", "Cooking gas"],
+      ["packaging", "Packaging & takeaway bags"], ["spices", "Spices & seasoning"], ["day_labour", "Casual / kitchen day labour"],
+      ["transport_goods", "Delivery / transport of goods"], ["other_direct", "Other direct cost"]],
+    indirect: [["electricity", "Electricity / NEPA prepaid"], ["diesel", "Generator diesel / fuel"], ["water", "Water"], ["internet", "Internet / data"],
+      ["rent", "Rent"], ["maint_equipment", "Maintenance · equipment"], ["maint_building", "Maintenance · building"], ["maint_generator", "Maintenance · generator servicing"],
+      ["cleaning", "Cleaning / sanitation"], ["security", "Security"], ["waste", "Waste disposal"], ["licences", "Licences, levies & permits"],
+      ["salaries", "Salaries & wages"], ["bank_charges", "Bank charges"], ["other", "Other overhead"]]
+  };
+  var EXP_CAT_LABEL = { purchase: "Stock purchases (purchase lists)" };
+  Object.keys(EXP_CATS).forEach(function (k) { EXP_CATS[k].forEach(function (c) { EXP_CAT_LABEL[c[0]] = c[1]; }); });
+  function expCatLabel(id) { return EXP_CAT_LABEL[id] || String(id || "Other").replace(/_/g, " "); }
+  var EXP_STATUS = { pending: "Awaiting approval", approved: "Approved · to pay", rejected: "Rejected", paid: "Paid", cancelled: "Withdrawn" };
+  var METHOD_LABEL = { cash: "Cash", transfer: "Transfer", card: "POS card", member: "Member card" };
+
+  /* ---------- role rules: the role sets the server enforces (suya._allowed, po_role, can_edit_menu, exp_role, sale_approver_role) ---------- */
+  var FULL = ["admin", "ceo", "accountant"];
+  var ROLES = ["admin", "ceo", "accountant", "manager", "supervisor", "cashier", "qa_manager", "qa_assistant", "customer_rep", "inventory_officer", "purchaser"];
+  var POS_ROLES = ["manager", "supervisor", "cashier", "customer_rep"];
+  function F_(x) { return FULL.concat(x); }
+  var RULES = {
+    sale: F_(POS_ROLES), sale_approve: F_(["manager", "supervisor"]), shifts: F_(POS_ROLES),
+    stock_adjust: F_(["manager", "inventory_officer"]), transfers: F_(["manager", "inventory_officer"]),
+    qa_record: F_(["qa_manager", "qa_assistant", "manager", "supervisor"]), ncr_close: F_(["qa_manager"]),
+    customers: F_(POS_ROLES), cards: F_(["customer_rep", "manager"]), menu: F_(["manager"]),
+    staff: F_(["manager"]), settings: F_(["manager"]),
+    exp_direct: ["manager", "supervisor", "purchaser", "inventory_officer", "accountant", "admin", "ceo"],
+    exp_indirect: ["manager", "accountant", "admin", "ceo"],
+    exp_approve: ["accountant", "admin", "ceo"],
+    exp_pay: ["accountant", "admin"]
+  };
+  /* who opens which screen (app.js builds its menu from this) */
+  var SCREENS = {
+    pos: F_(POS_ROLES),
+    desk: F_(["manager", "supervisor"]),
+    inventory: F_(["manager", "supervisor", "inventory_officer", "purchaser", "qa_manager"]),
+    purchases: F_(["manager", "purchaser", "inventory_officer", "qa_manager", "qa_assistant"]),
+    transfers: F_(["manager", "inventory_officer"]),
+    customers: F_(POS_ROLES),
+    expenses: RULES.exp_direct.slice(),
+    finance: F_(["manager"]),
+    reports: FULL.slice(),
+    ceo: FULL.slice(),
+    qa: F_(["manager", "supervisor", "qa_manager", "qa_assistant"]),
+    menu: F_(["manager"]),
+    staff: F_(["manager"]),
+    access: F_(["manager"]),
+    alerts: ROLES.slice()
+  };
+  var REPORTS = { business: ["admin", "ceo"], finance: ["accountant", "ceo", "admin"] };
+  function has(list, r) { return (list || []).indexOf(r) >= 0; }
+  function lvl(role, rec, appr) {
+    if (!rec && !appr) return "None";
+    if (has(FULL, role)) return "Full";
+    if (rec && appr) return "Full";
+    return appr ? "Approve" : "Record";
+  }
+  /* every screen/action in the Roles & access matrix. act(role) → [record, approve] mirrors the server's suya.access_matrix();
+     screen = the screen whose opening gives "View"; server:false = a read-only screen gated in the app (its data is protected by branch RLS). */
+  var ACCESS_ACTIONS = [
+    { id: "pos_sell", label: "POS · sell", group: "Sales", screen: "pos", act: function (r) { return [has(RULES.sale, r), false]; } },
+    { id: "void_discount", label: "Void / discount", group: "Sales", screen: "pos", act: function (r) { return [has(RULES.sale, r), has(RULES.sale_approve, r)]; }, note: { supervisor: "approves within the approval limits set on Manager's Desk", cashier: "asks for approval", customer_rep: "asks for approval" } },
+    { id: "shifts", label: "Shifts / till", group: "Sales", screen: "pos", act: function (r) { return [has(RULES.shifts, r), false]; } },
+    { id: "inventory", label: "Inventory (adjust, waste, stock-take)", group: "Stock", screen: "inventory", act: function (r) { return [has(RULES.stock_adjust, r), false]; } },
+    { id: "transfers", label: "Transfers Utako → Garki", group: "Stock", screen: "transfers", act: function (r) { return [has(RULES.transfers, r), false]; } },
+    { id: "po_raise", label: "Purchases · raise list", group: "Purchases", screen: "purchases", act: function (r) { return [has(PO_ROLES.raise, r), false]; } },
+    { id: "po_approve", label: "Purchases · approve", group: "Purchases", screen: "purchases", act: function (r) { return [false, has(PO_ROLES.approve, r)]; }, note: { all: "never their own list" } },
+    { id: "po_buy", label: "Purchases · record purchase", group: "Purchases", screen: "purchases", act: function (r) { return [has(PO_ROLES.purchase, r), false]; } },
+    { id: "po_receive", label: "Purchases · QA receive", group: "Purchases", screen: "purchases", act: function (r) { return [false, has(PO_ROLES.qa, r)]; } },
+    { id: "po_confirm", label: "Purchases · confirm into stock", group: "Purchases", screen: "purchases", act: function (r) { return [false, has(PO_ROLES.stock, r)]; } },
+    { id: "qa", label: "QA checks & NCRs", group: "Quality", screen: "qa", act: function (r) { return [has(RULES.qa_record, r), has(RULES.ncr_close, r)]; }, note: { qa_manager: "closes NCRs, passes/fails deliveries" } },
+    { id: "menu_edit", label: "Menu, prices & recipes", group: "Menu", screen: "menu", act: function (r) { return has(RULES.menu, r) ? [true, true] : [false, false]; } },
+    { id: "customers", label: "Customers & membership cards", group: "Customers", screen: "customers", act: function (r) { return [has(RULES.customers, r), has(RULES.cards, r)]; }, note: { cashier: "adds customers, takes card payments", supervisor: "adds customers, takes card payments" } },
+    { id: "exp_direct", label: "Expenses · record direct", group: "Expenses", screen: "expenses", act: function (r) { return [has(RULES.exp_direct, r), false]; } },
+    { id: "exp_indirect", label: "Expenses · record indirect", group: "Expenses", screen: "finance", act: function (r) { return [has(RULES.exp_indirect, r), false]; } },
+    { id: "exp_approve", label: "Expenses · approve / reject", group: "Expenses", screen: "expenses", act: function (r) { return [false, has(RULES.exp_approve, r)]; }, note: { all: "never their own; the Accountant's own go to CEO/Admin" } },
+    { id: "exp_pay", label: "Expenses · mark paid", group: "Expenses", screen: "expenses", act: function (r) { return [has(RULES.exp_pay, r), false]; } },
+    { id: "finance", label: "Finance screen", group: "Money", server: false, act: function (r) { return has(FULL, r) ? "Full" : has(SCREENS.finance, r) ? "View" : "None"; }, note: { manager: "own branch only" } },
+    { id: "report_business", label: "CEO business report", group: "Money", server: false, act: function (r) { return has(REPORTS.business, r) ? "View" : "None"; } },
+    { id: "report_finance", label: "Financial report (P&L)", group: "Money", server: false, act: function (r) { return has(REPORTS.finance, r) ? "View" : "None"; } },
+    { id: "staff", label: "Staff management", group: "Admin", screen: "staff", act: function (r) { return [false, has(RULES.staff, r)]; }, note: { manager: "approves sign-ups; manages junior staff of their branches", ceo: "cannot make Admins", accountant: "cannot make Admins" } },
+    { id: "settings", label: "Settings & limits", group: "Admin", act: function (r) { return [has(RULES.settings, r), false]; }, note: { manager: "approval limits only" } }
+  ];
+  var ROLE_DESC = {
+    admin: "Owner account: everything in both branches, including making other Admins.",
+    ceo: "Runs the business: everything in both branches, approves, sees every report.",
+    accountant: "Money: approves and pays expenses, approves purchase lists, Finance and the financial report (no QA or stock steps).",
+    manager: "Runs a branch: POS, approvals, stock, transfers, menu and prices, staff of their branch, branch finance and expenses.",
+    supervisor: "Shift lead: POS, approves voids/discounts within limits, QA checks, records direct expenses.",
+    cashier: "Sells on the POS, runs their own shift, adds customers and takes card payments.",
+    qa_manager: "Food safety in every branch: QA checks, passes or fails deliveries, closes NCRs.",
+    qa_assistant: "Logs QA and receiving checks, raises NCRs.",
+    customer_rep: "Customers and membership cards (issue, top up), complaints; can take POS orders.",
+    inventory_officer: "Stock: counts, waste, transfers, confirms QA-passed purchases into stock, records direct expenses.",
+    purchaser: "Raises purchase lists and records what was bought; records direct expenses (e.g. charcoal, gas)."
+  };
+  /* {role: {action: level}} — Full / Approve / Record / View / None */
+  function accessMatrix() {
+    var out = {};
+    ROLES.forEach(function (r) {
+      var row = out[r] = {};
+      ACCESS_ACTIONS.forEach(function (a) {
+        var x = a.act(r);
+        if (typeof x === "string") { row[a.id] = x; return; }
+        var L = lvl(r, x[0], x[1]);
+        if (L === "None" && a.screen && has(SCREENS[a.screen], r)) L = "View";
+        row[a.id] = L;
+      });
+    });
+    return out;
+  }
+  /* the acting part only (what the server's suya.access_matrix() returns): View → None */
+  function accessActing() {
+    var m = accessMatrix(), out = {};
+    Object.keys(m).forEach(function (r) { out[r] = {}; ACCESS_ACTIONS.forEach(function (a) { if (a.server === false) return; out[r][a.id] = m[r][a.id] === "View" ? "None" : m[r][a.id]; }); });
+    return out;
+  }
+  function accessDiff(server) {
+    var mine = accessActing(), d = [];
+    Object.keys(mine).forEach(function (r) { Object.keys(mine[r]).forEach(function (k) { var s = server && server[r] ? server[r][k] : undefined; if (s !== mine[r][k]) d.push({ role: r, action: k, app: mine[r][k], server: s }); }); });
+    return d;
+  }
+
+  /* ---------- expense steps (same rules as suya._push_expense) ---------- */
+  function expBlock(step, m, e, recorderRole) {
+    if (!m) return "Sign in first.";
+    if (step === "direct" || step === "indirect") return has(RULES["exp_" + step], m.role) ? null : "Your role cannot record " + step + " expenses.";
+    if (!e) return "Unknown expense.";
+    if (step === "edit") return e.status === "pending" && e.recorded_by === m.id ? null : "Only the person who recorded it edits it while it waits.";
+    if (step === "cancel") return e.status !== "pending" ? "Only a pending expense can be withdrawn." : (e.recorded_by === m.id || has(RULES.exp_approve, m.role)) ? null : "Only the person who recorded it withdraws it.";
+    if (step === "approve") {
+      if (e.status !== "pending") return "Not waiting for approval.";
+      if (e.recorded_by === m.id) return "You cannot approve or reject your own expense.";
+      if (!has(RULES.exp_approve, m.role)) return "Only the Accountant (or CEO, Admin) approves expenses.";
+      if (recorderRole === "accountant" && m.role !== "ceo" && m.role !== "admin") return "An expense the Accountant recorded is approved by the CEO or Admin.";
+      return null;
+    }
+    if (step === "pay") { if (e.status !== "approved") return "Approve it before marking it paid."; return has(RULES.exp_pay, m.role) ? null : "Only the Accountant (or Admin) marks expenses paid."; }
+    return "Unknown step.";
+  }
+  function expCan(step, m, e, recorderRole) { return expBlock(step, m, e, recorderRole) === null; }
+  function expAudience(members, actorId) {
+    return (members || []).filter(function (m) { return m.status === "active" && !m.deleted && m.id !== actorId && has(["accountant", "ceo", "admin"], m.role); }).map(function (m) { return m.id; }).sort();
+  }
+  function expPayers(members, actorId) {
+    return (members || []).filter(function (m) { return m.status === "active" && !m.deleted && m.id !== actorId && has(RULES.exp_pay, m.role); }).map(function (m) { return m.id; }).sort();
+  }
+  function evenSplit(branchIds) {
+    var n = branchIds.length, out = {}, left = 100;
+    branchIds.forEach(function (b, i) { var v = i === n - 1 ? left : round(100 / n, 2); out[b] = v; left = round(left - v, 2); });
+    return out;
+  }
+  function splitOk(split) {
+    if (!split || typeof split !== "object") return false;
+    var s = 0, ok = true; Object.keys(split).forEach(function (k) { var v = +split[k]; if (isNaN(v) || v < 0) ok = false; s += v; });
+    return ok && Math.abs(s - 100) <= 0.01;
+  }
+  /* the part of an expense that belongs to a branch (shared bills split by %, the rest of the cent to the last branch) */
+  function expShare(e, branch) {
+    if (!branch) return round(+e.amount);
+    if (!e.shared) return e.branch_id === branch ? round(+e.amount) : 0;
+    var sp = e.split || {}; return round(+e.amount * (+sp[branch] || 0) / 100);
+  }
+  function expTouches(e, branch) { return !branch || (e.shared ? (+((e.split || {})[branch]) || 0) > 0 : e.branch_id === branch); }
+  function expCounts(e) { return e && !e.deleted && (e.status === "approved" || e.status === "paid"); }
+  /* approved purchases (confirmed into stock) as read-only direct-expense lines, at their actual cost, dated the day they were bought */
+  function purchaseLines(pos) {
+    return (pos || []).filter(function (p) { return !p.deleted && p.status === "stocked"; }).map(function (p) {
+      var amt = p.actual_total != null ? +p.actual_total : poTotals(p.lines).actual;
+      return { id: "po:" + p.id, po_id: p.id, from_purchase: true, kind: "direct", category: "purchase", branch_id: p.branch_id, shared: false,
+        day: lagosDay(p.purchased_at || p.stocked_at || p.created_at), amount: round(amt), number: p.number, description: "Purchase list " + p.number,
+        payee: p.supplier_id || "", method: "", status: "paid", recorded_by: p.purchased_by || p.created_by, decision_by: p.approval_by };
+    });
+  }
+  /* due dates of a recurring bill up to `today` (mirror of suya._next_due / expense_generate) */
+  function nextDue(day, freq, dueDay) {
+    if (freq === "weekly") return addDays(day, 7);
+    var y = +day.slice(0, 4), m = +day.slice(5, 7); m++; if (m > 12) { m = 1; y++; }
+    var last = new Date(Date.UTC(y, m, 0)).getUTCDate(), d = Math.min(dueDay || +day.slice(8, 10), last);
+    return y + "-" + String(m).padStart(2, "0") + "-" + String(d).padStart(2, "0");
+  }
+  function dueDates(t, today) {
+    var out = [], d = t.next_due, i = 0;
+    if (!t.active || t.deleted || !d) return out;
+    while (d <= today && i++ < 60) { out.push(d); d = nextDue(d, t.frequency, t.due_day); }
+    return out;
+  }
+  function recurringId(t, day) { return "rec-" + t.id + "-" + day.replace(/-/g, ""); }
+
+  /* ---------- P&L (cash-basis expenses, by the day they were incurred) ---------- */
+  function pnl(o) {
+    // o: {sales, expenses, purchases(purchase_orders), branch, from, to, branches:[ids]}
+    var br = o.branch || null, res = { grossSales: 0, discounts: 0, voids: 0, voidCount: 0, revenue: 0, orders: 0, legacy: 0, direct: 0, indirect: 0, purchases: 0,
+      byCat: {}, byBranch: {}, pending: [], unpaid: [], rejected: 0, lines: [] };
+    (o.branches || []).forEach(function (b) { res.byBranch[b] = { revenue: 0, direct: 0, indirect: 0, gross: 0, net: 0 }; });
+    (o.sales || []).forEach(function (s) {
+      if (s.deleted || (br && s.branch_id !== br) || !inRange(s.day, o.from, o.to)) return;
+      if (s.status === "void" || s.status === "refunded") { res.voids += +s.total || 0; res.voidCount++; return; }
+      res.orders++; if (s.source === "legacy") res.legacy++;
+      var sub = s.subtotal != null && +s.subtotal > 0 ? +s.subtotal : (+s.total || 0) + (+s.discount || 0);
+      res.grossSales += sub; res.discounts += +s.discount || 0; res.revenue += +s.total || 0;
+      if (res.byBranch[s.branch_id]) res.byBranch[s.branch_id].revenue += +s.total || 0;
+    });
+    var exps = (o.expenses || []).concat(purchaseLines(o.purchases));
+    exps.forEach(function (e) {
+      if (e.deleted || !inRange(e.day, o.from, o.to) || !expTouches(e, br)) return;
+      var amt = expShare(e, br);
+      if (e.status === "pending") { res.pending.push(e); return; }
+      if (e.status === "rejected") { res.rejected += amt; return; }
+      if (!expCounts(e)) return;
+      if (e.status === "approved") res.unpaid.push(e);
+      res.lines.push(e);
+      res[e.kind === "indirect" ? "indirect" : "direct"] += amt;
+      if (e.from_purchase) res.purchases += amt;
+      var c = res.byCat[e.category] || (res.byCat[e.category] = { category: e.category, kind: e.kind, amount: 0, count: 0 }); c.amount += amt; c.count++;
+      Object.keys(res.byBranch).forEach(function (b) { var part = expShare(e, b); if (part) res.byBranch[b][e.kind === "indirect" ? "indirect" : "direct"] += part; });
+    });
+    ["grossSales", "discounts", "voids", "revenue", "direct", "indirect", "purchases", "rejected"].forEach(function (k) { res[k] = round(res[k]); });
+    res.gross = round(res.revenue - res.direct); res.net = round(res.gross - res.indirect);
+    res.grossPct = res.revenue ? round(100 * res.gross / res.revenue, 1) : null;
+    res.netPct = res.revenue ? round(100 * res.net / res.revenue, 1) : null;
+    Object.keys(res.byBranch).forEach(function (b) { var x = res.byBranch[b]; ["revenue", "direct", "indirect"].forEach(function (k) { x[k] = round(x[k]); }); x.gross = round(x.revenue - x.direct); x.net = round(x.gross - x.indirect); });
+    res.byCatList = Object.keys(res.byCat).map(function (k) { var c = res.byCat[k]; c.amount = round(c.amount); return c; }).sort(function (a, b) { return b.amount - a.amount; });
+    res.pendingTotal = round(res.pending.reduce(function (a, e) { return a + expShare(e, br); }, 0));
+    res.unpaidTotal = round(res.unpaid.reduce(function (a, e) { return a + expShare(e, br); }, 0));
+    return res;
+  }
+  /* report date ranges (Lagos days) */
+  function weekStart(day) { var d = new Date(day + "T12:00:00Z"), w = (d.getUTCDay() + 6) % 7; return addDays(day, -w); }
+  function period(preset, today, from, to) {
+    if (preset === "today") return { from: today, to: today, label: "Today" };
+    if (preset === "week") return { from: weekStart(today), to: today, label: "This week" };
+    if (preset === "month") return { from: today.slice(0, 8) + "01", to: today, label: "This month" };
+    if (preset === "last_month") { var lm = addDays(today.slice(0, 8) + "01", -1); return { from: lm.slice(0, 8) + "01", to: lm, label: "Last month" }; }
+    return { from: from || today, to: to || today, label: "Custom" };
+  }
+  /* the same span one month earlier (month-on-month) */
+  function prevMonthRange(from, to) {
+    function back(day) { var y = +day.slice(0, 4), m = +day.slice(5, 7) - 1; if (m < 1) { m = 12; y--; } var last = new Date(Date.UTC(y, m, 0)).getUTCDate(); return y + "-" + String(m).padStart(2, "0") + "-" + String(Math.min(+day.slice(8, 10), last)).padStart(2, "0"); }
+    return { from: back(from), to: back(to) };
+  }
+  function pct(a, b) { return b ? round(100 * (a - b) / Math.abs(b), 1) : null; }
+  /* short "headlines" written from the numbers */
+  function headlines(o) {
+    // o: {pnl, prev, topItem, bottomItem, branchRev:{name: amount}, voids, discounts, lowCount, qaFail, ncrOpen, pendingCount, cardTopups, shortTransfers}
+    var h = [], p = o.pnl;
+    var ch = pct(p.revenue, o.prev ? o.prev.revenue : 0);
+    h.push("Net revenue " + naira(p.revenue) + " from " + p.orders + " order" + (p.orders === 1 ? "" : "s") + (ch != null ? " (" + (ch >= 0 ? "up " : "down ") + Math.abs(ch) + "% on the month before)" : "") + ".");
+    var names = Object.keys(o.branchRev || {});
+    if (names.length > 1) { names.sort(function (a, b) { return o.branchRev[b] - o.branchRev[a]; }); var tot = names.reduce(function (a, n) { return a + o.branchRev[n]; }, 0); if (tot > 0) h.push(names[0] + " led with " + naira(o.branchRev[names[0]]) + " (" + Math.round(100 * o.branchRev[names[0]] / tot) + "% of sales)."); }
+    if (p.revenue) h.push("Gross profit " + naira(p.gross) + " (" + p.grossPct + "%), net profit " + naira(p.net) + " (" + p.netPct + "%) after " + naira(p.direct + p.indirect) + " approved expenses.");
+    else if (p.direct + p.indirect) h.push("No sales in this period against " + naira(p.direct + p.indirect) + " approved expenses.");
+    if (o.topItem) h.push("Best seller: " + o.topItem.name + " (" + o.topItem.qty + " sold, " + naira(o.topItem.revenue) + ").");
+    if (p.pending.length) h.push(p.pending.length + " expense" + (p.pending.length === 1 ? "" : "s") + " (" + naira(p.pendingTotal) + ") still awaiting approval: not counted above.");
+    if (p.voidCount || p.discounts) h.push("Voids " + p.voidCount + " (" + naira(p.voids) + "), discounts " + naira(p.discounts) + ".");
+    if (o.ncrOpen || o.qaFail) h.push("QA: " + (o.qaFail || 0) + " failed check" + (o.qaFail === 1 ? "" : "s") + ", " + (o.ncrOpen || 0) + " open NCR" + (o.ncrOpen === 1 ? "" : "s") + ".");
+    if (o.lowCount) h.push(o.lowCount + " stock item" + (o.lowCount === 1 ? " is" : "s are") + " low or out.");
+    if (o.shortTransfers) h.push(o.shortTransfers + " transfer" + (o.shortTransfers === 1 ? "" : "s") + " Utako → Garki arrived short.");
+    return h;
+  }
+
   var api = {
     TZ: TZ, lagosDay: lagosDay, lagosHour: lagosHour, lagosTime: lagosTime, addDays: addDays, round: round, naira: naira, qtyFmt: qtyFmt, uuid: uuid,
     itemLabel: itemLabel, sellable: sellable, cartTotals: cartTotals, settle: settle, usageFor: usageFor, saleMoves: saleMoves,
     onHand: onHand, dailySheet: dailySheet, unitCosts: unitCosts, stockValue: stockValue, lowStock: lowStock, liveSales: liveSales,
     saleCogs: saleCogs, summary: summary, shiftCash: shiftCash, QA_KINDS: QA_KINDS, DAILY_REQUIRED: DAILY_REQUIRED, qaResult: qaResult,
     csv: csv, receiptText: receiptText, cardBalance: cardBalance, canRedeem: canRedeem,
-    sellState: sellState, PO_ROLES: PO_ROLES, PO_FLOW: PO_FLOW, PO_LABEL: PO_LABEL, poBlock: poBlock, poCan: poCan, poAudience: poAudience, branchRoles: branchRoles, poTotals: poTotals, poShort: poShort, lineShort: lineShort
+    sellState: sellState, PO_ROLES: PO_ROLES, PO_FLOW: PO_FLOW, PO_LABEL: PO_LABEL, poBlock: poBlock, poCan: poCan, poAudience: poAudience, branchRoles: branchRoles, poTotals: poTotals, poShort: poShort, lineShort: lineShort,
+    EXP_CATS: EXP_CATS, expCatLabel: expCatLabel, EXP_STATUS: EXP_STATUS, METHOD_LABEL: METHOD_LABEL, ROLES: ROLES, FULL: FULL, RULES: RULES, SCREENS: SCREENS, REPORTS: REPORTS,
+    ACCESS_ACTIONS: ACCESS_ACTIONS, ROLE_DESC: ROLE_DESC, accessMatrix: accessMatrix, accessActing: accessActing, accessDiff: accessDiff,
+    expBlock: expBlock, expCan: expCan, expAudience: expAudience, expPayers: expPayers, evenSplit: evenSplit, splitOk: splitOk, expShare: expShare, expTouches: expTouches,
+    expCounts: expCounts, purchaseLines: purchaseLines, nextDue: nextDue, dueDates: dueDates, recurringId: recurringId, pnl: pnl, period: period, weekStart: weekStart,
+    prevMonthRange: prevMonthRange, pct: pct, headlines: headlines
   };
   if (typeof module !== "undefined" && module.exports) module.exports = api; else root.SS = api;
 })(typeof globalThis !== "undefined" ? globalThis : this);
