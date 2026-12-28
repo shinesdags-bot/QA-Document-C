@@ -279,7 +279,7 @@
         <img class="top__logo" src="mru-inventory-logo.webp" alt="Meats 'R' Us Inventory" width="62" height="62" />
         <div class="top__title"><b>Meats R Us Inventory</b><span id="topSub">Animal Products · cold-room stock</span></div>
         <div class="top__right">
-          <div class="appswitch" aria-label="Switch app"><a id="qaLink" href="../">QA Document Control</a><span>Inventory</span><a id="mfgLink" href="../manufacturing/" title="Open Meats R Us Manufacturing (same sign-in)">Manufacturing →</a></div>
+          <div class="appswitch" aria-label="Switch app"><a id="qaLink" href="../">QA Document Control</a><span>Inventory</span><a id="mfgLink" href="../manufacturing/" title="Open Meats R Us Manufacturing (same sign-in)">Manufacturing →</a><a id="purLink" href="../purchases/" title="Purchase lists, approvals and POs (same sign-in)">Purchases</a></div>
           <button class="btn btn--sm" id="btnRefresh" title="Reload data"><svg class="ic"><use href="#i-refresh"/></svg>Refresh</button>
           <div class="who"><b id="whoName"></b><span><span class="rolechip" id="whoRole"></span></span></div>
           <button class="btn btn--sm" id="btnOut">Sign out</button>
@@ -299,5 +299,21 @@
   <script src="config.js"></script>
   <script src="inv-backend.js"></script>
   <script src="app.js"></script>
+  <script>
+    /* Purchases link: shows how many purchase lists await approval (read-only, isolated: any failure leaves Inventory untouched). */
+    (function () {
+      async function upd() {
+        try {
+          var a = document.getElementById("purLink"); if (!a || !window.INV || !INV.sb) return;
+          var r = await INV.sb.rpc("pur_pending_count"); var d = r && r.data;
+          if (!d || !d.awaiting_approval) { a.textContent = "Purchases"; a.title = "Purchase lists, approvals and POs (same sign-in)"; return; }
+          a.textContent = "Purchases · " + d.awaiting_approval + " awaiting approval";
+          a.title = d.mine_to_approve ? d.mine_to_approve + " waiting for your approval" : "Purchase lists awaiting CEO / Accountant approval";
+          a.style.background = "#C2185B"; a.style.color = "#fff";
+        } catch (e) { /* ignore */ }
+      }
+      setTimeout(upd, 2500); setInterval(upd, 120000);
+    })();
+  </script>
 </body>
 </html>
