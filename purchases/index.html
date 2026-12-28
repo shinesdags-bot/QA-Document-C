@@ -258,7 +258,7 @@
     .k-amber { --c: #E07800; } .k-green { --c: #2E7D32; } .k-violet { --c: #7B2CBF; } .k-teal { --c: #00897B; } .k-pink { --c: #C2185B; } .k-navy { --c: #0A2463; } .k-red { --c: #D32F2F; } .k-blue { --c: #1E6FE0; }
     .kpis--5 { grid-template-columns: repeat(6, 1fr); }
     .stabs { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 14px; }
-    .stabs button { --c: var(--royal); display: inline-flex; align-items: center; gap: 7px; padding: 8px 13px; border-radius: 10px; border: 1px solid var(--line); background: #fff; cursor: pointer; font-weight: 500; color: var(--navy); }
+    .stabs button { display: inline-flex; align-items: center; gap: 7px; padding: 8px 13px; border-radius: 10px; border: 1px solid var(--line); background: #fff; cursor: pointer; font-weight: 500; color: var(--navy); }
     .stabs button i { width: 10px; height: 10px; border-radius: 3px; background: var(--c); }
     .stabs button span { min-width: 22px; padding: 0 7px; border-radius: 999px; background: #EEF2F8; color: var(--muted); font: 600 11.5px/1.6 var(--sans); text-align: center; }
     .stabs button.on { background: var(--c); border-color: var(--c); color: #fff; box-shadow: 0 3px 10px color-mix(in srgb, var(--c) 35%, transparent); }
@@ -418,16 +418,16 @@
     </header>
     <div id="bellPop" class="bellpop hidden"></div>
     <main id="main"><div class="loading">Loading purchases…</div></main>
-    <div class="foot"><span>Meats 'R' Us Purchases v1.0.0</span><span id="footInfo"></span></div>
+    <div class="foot"><span>Meats 'R' Us Purchases v1.0.1</span><span id="footInfo"></span></div>
   </div>
 
   <div id="printDoc"></div>
   <dialog id="dlg"><div class="dlg__bar"><h3 id="dlgTitle"></h3><button type="button" id="dlgX" aria-label="Close">×</button></div><div class="dlg__body" id="dlgBody"></div></dialog>
   <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
 
-  <script src="supabase.js?v=1.0.0"></script>
-  <script src="config.js?v=1.0.0"></script>
-  <script src="pur-store.js?v=1.0.0"></script>
-  <script src="pur-app.js?v=1.0.0"></script>
+  <script src="supabase.js?v=1.0.1"></script>
+  <script src="config.js?v=1.0.1"></script>
+  <script src="pur-store.js?v=1.0.1"></script>
+  <script src="pur-app.js?v=1.0.1"></script>
 </body>
 </html>
