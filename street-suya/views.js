@@ -79,7 +79,7 @@
     voids.forEach(function (s) { todo.push('<li><span class="chip amber">Void</span><span class="grow"><b>' + esc(s.number) + "</b> " + N(s.total) + " · " + esc(s.void_reason || "") + ' <span class="small muted">by ' + esc(U.memberName(s.void_requested_by)) + "</span></span>" +
       '<button class="btn sm" data-act="desk-void-no" data-id="' + s.id + '">Reject</button><button class="btn sm red" data-act="desk-void-yes" data-id="' + s.id + '">Approve void</button></li>'); });
     if (pend.length && is("manager")) todo.push('<li><span class="chip blue">Staff</span><span class="grow">' + pend.length + " sign-up" + (pend.length > 1 ? "s" : "") + " waiting for approval</span><button class=\"btn sm\" data-act=\"go\" data-v=\"staff\">Open Staff</button></li>");
-    pos.forEach(function (p) { var st = PO_NEXT[p.status], mine = myStep(p); todo.push('<li><span class="chip ' + (PO_CHIP[p.status] || "amber") + '">Purchase</span><span class="grow"><b>' + esc(p.number) + "</b> " + esc(SS.PO_LABEL[p.status]) + ' <span class="small muted">· next: ' + (mine ? "you" : esc(PO_WHO[st])) + '</span></span><button class="btn sm' + (mine ? " red" : "") + '" data-act="po-open" data-id="' + p.id + '">' + (mine ? PO_BTN[mine] : "Open") + "</button></li>"); });
+    pos.forEach(function (p) { var st = PO_NEXT[p.status], mine = myStep(p); todo.push('<li><span class="chip ' + (PO_CHIP[p.status] || "amber") + '">Purchase</span><span class="grow"><b>' + esc(p.number) + "</b> " + esc(SS.PO_LABEL[p.status]) + (SS.poWaitingFunds(p) ? ' <span class="chip amber">Waiting for funds</span>' : "") + ' <span class="small muted">· next: ' + (mine ? "you" : esc(nextWho(p))) + '</span></span>' + (mine ? "" : lockedBuyBtn(p)) + '<button class="btn sm' + (mine ? " red" : "") + '" data-act="po-open" data-id="' + p.id + '">' + (mine ? PO_BTN[mine] : "Open") + "</button></li>"); });
     all("purchase_orders", function (p) { return p.branch_id === b && p.shortfall && p.stocked_at && p.stocked_at > SS.addDays(d, -7); }).forEach(function (p) { todo.push('<li><span class="chip red">Short</span><span class="grow">Purchase <b>' + esc(p.number) + "</b> arrived short of what was bought.</span><button class=\"btn sm\" data-act=\"po-open\" data-id=\"" + p.id + "\">Open</button></li>"); });
     off86.forEach(function (x) { var m = get("menu_items", x.menu_item_id); if (m) todo.push('<li><span class="chip black">86</span><span class="grow"><b>' + esc(SS.itemLabel(m)) + "</b> is marked unavailable here.</span>" + (is("manager") ? '<button class="btn sm" data-act="mi-86" data-id="' + m.id + '">Back on sale</button>' : "") + "</li>"); });
     trf.forEach(function (t) { todo.push('<li><span class="chip blue">Transfer</span><span class="grow"><b>' + esc(t.number) + "</b> " + esc(bname(t.from_branch)) + " → " + esc(bname(t.branch_id)) + " · " + t.status + '</span><button class="btn sm" data-act="go" data-v="transfers">Open</button></li>'); });
@@ -254,6 +254,9 @@
     if (p.disbursed_at && f.spent != null && (f.change_due > 0 || f.overspend > 0) && ["declined", "cancelled"].indexOf(p.status) < 0) return "settle";
     return null;
   }
+  function nextWho(p) { var st = PO_NEXT[p.status]; return SS.poWaitingFunds(p) ? "QA Manager (funds) → Purchaser" : PO_WHO[st]; }
+  /* v1.6.1: "Record purchase" shown but disabled while the list waits for funds */
+  function lockedBuyBtn(p) { return SS.poFundsLocked("purchase", S.actor, p) ? '<button class="btn sm" disabled data-locked="purchase" title="' + esc(SS.FUNDS_WAIT) + '">Record purchase</button> ' : ""; }
   function myStep(p) { var step = PO_NEXT[p.status]; return step && SS.poCan(step, S.actor, p) ? step : fundStep(p); }
   function poVisible(p, b) { return p.branch_id === b || role() === "qa_manager"; }
   function fundChip(p) {
@@ -263,7 +266,7 @@
       if (f.spent != null && f.change_due > 0) return ' <span class="chip amber">change due ' + N(f.change_due) + "</span>";
       return ' <span class="chip green">' + (f.settled ? "money settled" : N(f.given) + " disbursed") + "</span>";
     }
-    return p.status === "approved" ? ' <span class="chip amber">awaiting funds</span>' : "";
+    return SS.poWaitingFunds(p) ? ' <span class="chip amber" data-wait-funds="1">Waiting for funds</span>' : "";
   }
   function roleName(id) { var m = get("members", id); return m ? (U.ROLE_LABEL[m.role] || m.role) : ""; }
   function poItems(p) { return (p.lines || []).map(function (l) { var u = U.ing(l.ingredient_id); return SS.qtyFmt(l.actual_qty != null ? l.actual_qty : l.qty, u.unit) + " " + u.name; }).join(", "); }
@@ -291,8 +294,8 @@
       '<div class="card"><table class="t"><tr><th>List</th><th>Raised</th><th>Supplier</th><th>Items</th><th class="num">Estimate</th><th class="num">Actual</th><th>Status</th><th>Next</th><th></th></tr>' + (list.length ? list.map(function (p) {
         var sup = get("suppliers", p.supplier_id) || {}, step = PO_NEXT[p.status], me = myStep(p);
         return '<tr class="' + (p.shortfall ? "short" : "") + '"><td><b>' + esc(p.number) + "</b>" + (p.branch_id !== b ? ' <span class="chip">' + esc(bname(p.branch_id)) + "</span>" : "") + '</td><td class="small">' + U.fmtDT(p.raised_at || p.created_at) + "<br>" + esc(U.memberName(p.created_by)) + "</td><td>" + esc(sup.name || "") + '</td><td class="small">' + esc(poItems(p)) +
-          '</td><td class="num">' + N(p.total) + '</td><td class="num">' + (p.actual_total != null ? N(p.actual_total) : "—") + "</td><td>" + poChip(p.status) + (p.shortfall ? ' <span class="chip red">short</span>' : "") + fundChip(p) + '</td><td class="small">' + (me ? "<b>You</b>" : step ? esc(step === "purchase" && !p.disbursed_at ? "QA Manager (funds) → Purchaser" : PO_WHO[step]) : "—") +
-          '</td><td><button class="btn sm' + (me ? " red" : "") + '" data-act="po-open" data-id="' + p.id + '">' + (me ? PO_BTN[me] : "Open") + "</button></td></tr>"; }).join("") : '<tr><td colspan="9" class="muted">' + (g[0] === "todo" ? "Nothing waits for you." : "No purchase lists here yet.") + "</td></tr>") + "</table></div>";
+          '</td><td class="num">' + N(p.total) + '</td><td class="num">' + (p.actual_total != null ? N(p.actual_total) : "—") + "</td><td>" + poChip(p.status) + (p.shortfall ? ' <span class="chip red">short</span>' : "") + fundChip(p) + '</td><td class="small">' + (me ? "<b>You</b>" : step ? esc(nextWho(p)) : "—") +
+          '</td><td class="nowrap">' + (me ? "" : lockedBuyBtn(p)) + '<button class="btn sm' + (me ? " red" : "") + '" data-act="po-open" data-id="' + p.id + '">' + (me ? PO_BTN[me] : "Open") + "</button></td></tr>"; }).join("") : '<tr><td colspan="9" class="muted">' + (g[0] === "todo" ? "Nothing waits for you." : "No purchase lists here yet.") + "</td></tr>") + "</table></div>";
   }
   ACT["po-filter"] = function (el) { S.viewState.poF = el.getAttribute("data-v"); rerender(); };
   ACT["sup-edit"] = function (el) {
@@ -399,6 +402,7 @@
     var p = get("purchase_orders", id); if (!p) return U.toast("That purchase list is not on this device yet.", "err");
     if (p.status === "draft" && window.V15) return window.V15.draftOpen(id);
     var sup = get("suppliers", p.supplier_id) || {}, step = myStep(p), who = function (x) { return esc(U.memberName(x)); };
+    var buyLocked = !step && SS.poFundsLocked("purchase", S.actor, p);
     var canEdit = p.status === "pending_approval" && (p.created_by === S.actor.id || full() || role() === "manager");
     var canCancel = (p.status === "pending_approval" || p.status === "approved") && (p.created_by === S.actor.id || SS.PO_ROLES.approve.indexOf(role()) >= 0);
     var stage = SS.PO_FLOW.indexOf(p.status); if (p.status === "qa_failed") stage = 3; if (p.status === "declined" || p.status === "cancelled") stage = p.purchased_at ? 2 : 0;
@@ -438,13 +442,15 @@
       fundsCard(p) +
       (step === "approve" ? '<div class="card mt"><h3>✅ Your decision</h3><label class="f">Reason (required to reject)<textarea class="in" id="apr" rows="2" placeholder="e.g. approved for the weekend / buy next week"></textarea></label></div>' : "") +
       (p.status === "pending_approval" && p.created_by === S.actor.id ? '<div class="banner blue mt">Waiting for an Accountant or Manager. You cannot approve your own list.</div>' : "") +
-      (step === "purchase" ? '<div class="card mt"><h3>🧾 Purchase made</h3><div class="small muted">Enter what was actually bought and paid. Put 0 for anything not bought.</div>' + (p.disbursed_at ? '<div class="banner blue mt8" id="fbal"></div>' : '<div class="banner amber mt8">No purchase money has been recorded as disbursed for this list yet.</div>') + '<label class="f mt8">Receipt photo (optional)<input class="in" type="file" accept="image/*" capture="environment" id="rph"></label><img id="rphv" class="receipt-ph mt8" style="display:none" alt=""></div>' : "") +
+      (step === "purchase" ? '<div class="card mt"><h3>🧾 Purchase made</h3><div class="small muted">Enter what was actually bought and paid. Put 0 for anything not bought.</div>' + '<div class="banner blue mt8" id="fbal"></div>' + '<label class="f mt8">Receipt photo (optional)<input class="in" type="file" accept="image/*" capture="environment" id="rph"></label><img id="rphv" class="receipt-ph mt8" style="display:none" alt=""></div>' : "") +
+      (buyLocked ? '<div class="card mt" id="buylock"><h3>🧾 Purchase made</h3><div class="banner amber mt8">🔒 Waiting for funds. Recording the purchase (actual cost + receipt) unlocks once the purchase money is disbursed.</div></div>' : "") +
       (step === "qa" ? '<div class="card mt"><h3>🚚 Receiving QA check (Street Suya QA)</h3><div class="grid4"><label class="f">Storage<select class="in" id="qs"><option value="chilled">Chilled (≤ 5 °C)</option><option value="frozen">Frozen (≤ −15 °C)</option><option value="ambient">Ambient</option></select></label><label class="f">Temperature (°C)<input class="in" id="qt" type="number" step="0.1"></label>' +
         '<label class="f">Packaging intact<select class="in" id="qp"><option value="1">Yes</option><option value="0">No</option></select></label><label class="f">In date / smell OK<select class="in" id="qd"><option value="1">Yes</option><option value="0">No</option></select></label></div><div class="small muted mt8">Passed goods then wait for the Inventory Officer to confirm them into ' + esc(bname(p.branch_id)) + " stock. Anything rejected raises a non-conformance.</div></div>" : "") +
       (step === "stock" ? '<div class="banner blue mt">Count what is physically in the store. Only these quantities enter ' + esc(bname(p.branch_id)) + ' stock (and make direct-sale items sellable). <span id="shortw"></span></div>' : "");
     var foot = '<button class="btn" data-act="close-modal">Close</button>' + (canEdit ? '<button class="btn" id="poedit">Edit list</button>' : "") + (canCancel ? '<button class="btn" id="pocan">Cancel list</button>' : "") +
       (step === "approve" ? '<button class="btn" id="porej" style="color:var(--red-d)">Reject</button><button class="btn green" id="poapr">Approve</button>' : "") +
       (step === "purchase" ? '<button class="btn red" id="pobuy">Save purchase made</button>' : "") +
+      (buyLocked ? '<button class="btn red" id="pobuy-locked" disabled title="' + esc(SS.FUNDS_WAIT) + '">Record purchase</button>' : "") +
       (step === "qa" ? '<button class="btn" id="poqf" style="color:var(--red-d)">Fail QA (reject all)</button><button class="btn green" id="poqp">Pass QA</button>' : "") +
       (step === "stock" ? '<button class="btn green" id="postk">Approve into stock</button>' : "");
     var o = U.modal("Purchase list " + esc(p.number), body, foot, "wide");
@@ -474,6 +480,7 @@
       $$("[id^=aq],[id^=ac]", o).forEach(function (e) { e.oninput = upd; }); upd();
       $("#pobuy", o).onclick = async function () {
         var ls = p.lines.map(function (l, i) { return Object.assign({}, l, { actual_qty: Math.max(0, +U.val("#aq" + i, o) || 0), actual_cost: U.val("#ac" + i, o) === "" ? null : Math.max(0, +U.val("#ac" + i, o)) }); });
+        var cur = get("purchase_orders", p.id) || p, why = SS.poBlock("purchase", S.actor, cur); if (why) return U.toast(why, "err");
         if (!ls.some(function (l) { return l.actual_qty > 0; })) return U.toast("Record at least one item bought (or cancel the list).", "err");
         var tt = SS.poTotals(ls).actual;
         await save(Object.assign({}, p, { status: "purchased", lines: ls, actual_total: tt, purchased_by: S.actor.id, purchased_at: U.nowIso(), receipt_photo: photo || p.receipt_photo || null }),
@@ -527,7 +534,7 @@
     if (p.status === "cancelled" && !p.disbursed_at) return "";
     var f = SS.poFunds(p), canD = SS.fundCan("disburse", S.actor, p), canT = SS.fundCan("topup", S.actor, p), canC = SS.fundCan("change_returned", S.actor, p);
     var mine = SS.FUND_ROLES.indexOf(role()) >= 0;
-    if (!p.disbursed_at && !canD) return p.status === "approved" ? '<div class="banner amber mt" id="fundwait">💵 Waiting for the QA Manager to disburse the purchase money.</div>' : "";
+    if (!p.disbursed_at && !canD) return p.status === "approved" ? '<div class="banner amber mt" id="fundwait">💵 Waiting for funds: the QA Manager has not disbursed the purchase money yet. The purchase cannot be recorded until she does.</div>' : "";
     var h = '<div class="card mt funds-card"><h3>💵 Purchase money</h3>';
     if (p.disbursed_at) {
       h += '<div class="grid4 mb">' + kpi("Disbursed", N(p.disbursed_amount), esc(U.memberName(p.disbursed_by)) + " (" + esc(roleName(p.disbursed_by)) + ")", "#0EA5E9") + kpi("Top-ups", N(p.topup_total || 0), "", "#7C3AED") +

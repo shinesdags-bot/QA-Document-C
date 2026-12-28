@@ -132,12 +132,17 @@
     if (step === "raise") return null;
     if (step === "draft") return st === "draft" ? null : "Not a draft.";
     if (step === "approve") { if (st !== "pending_approval") return "Not waiting for approval."; if (po.created_by === m.id) return "You cannot approve your own purchase list."; return null; }
-    if (step === "purchase") return st === "approved" ? null : "Not approved yet.";
+    if (step === "purchase") { if (st !== "approved") return "Not approved yet."; if (!po.disbursed_at) return FUNDS_WAIT; return null; } // v1.6.1: list → approval → disbursement → purchase
     if (step === "qa") return st === "purchased" ? null : "Not waiting for QA.";
     if (step === "stock") return st === "qa_passed" ? null : "QA must pass the delivery first.";
     return "Unknown step.";
   }
   function poCan(step, m, po) { return poBlock(step, m, po) === null; }
+  /* v1.6.1 (Dags, 28 Dec: "purchase list, approval then disbursement"): an approved list cannot be bought until its money is disbursed (server: suya._push_purchase_v16) */
+  var FUNDS_WAIT = "Waiting for funds: the QA Manager must disburse the purchase money before the purchase can be recorded.";
+  function poWaitingFunds(po) { return !!po && po.status === "approved" && !po.disbursed_at; }
+  /* the step is mine except that the money is not out yet → show "Record purchase" disabled */
+  function poFundsLocked(step, m, po) { return step === "purchase" && poWaitingFunds(po) && poBlock(step, m, Object.assign({}, po, { disbursed_at: "x" })) === null; }
   /* v1.6 purchase money: the QA Manager (Accountant / Admin as fallback) gives out the cash or transfer, records top-ups and the change returned.
      Same rules as the server's suya._push_po_funds. kind = disburse | topup | change_returned; to = member who receives the money (disburse/topup). */
   var FUND_ROLES = ["qa_manager", "accountant", "admin"];
@@ -750,7 +755,7 @@
     onHand: onHand, dailySheet: dailySheet, unitCosts: unitCosts, stockValue: stockValue, lowStock: lowStock, liveSales: liveSales,
     saleCogs: saleCogs, summary: summary, shiftCash: shiftCash, QA_KINDS: QA_KINDS, DAILY_REQUIRED: DAILY_REQUIRED, qaResult: qaResult,
     csv: csv, receiptText: receiptText, cardBalance: cardBalance, canRedeem: canRedeem,
-    sellState: sellState, PO_ROLES: PO_ROLES, FUND_ROLES: FUND_ROLES, poFunds: poFunds, fundBlock: fundBlock, fundCan: fundCan, fundAudience: fundAudience, STOCK_CATS: STOCK_CATS, ingCategory: ingCategory, dupStockName: dupStockName, PO_FLOW: PO_FLOW, PO_LABEL: PO_LABEL, poBlock: poBlock, poCan: poCan, poAudience: poAudience, branchRoles: branchRoles, poTotals: poTotals, poShort: poShort, lineShort: lineShort,
+    sellState: sellState, PO_ROLES: PO_ROLES, FUND_ROLES: FUND_ROLES, poFunds: poFunds, fundBlock: fundBlock, fundCan: fundCan, fundAudience: fundAudience, STOCK_CATS: STOCK_CATS, ingCategory: ingCategory, dupStockName: dupStockName, PO_FLOW: PO_FLOW, PO_LABEL: PO_LABEL, poBlock: poBlock, poCan: poCan, FUNDS_WAIT: FUNDS_WAIT, poWaitingFunds: poWaitingFunds, poFundsLocked: poFundsLocked, poAudience: poAudience, branchRoles: branchRoles, poTotals: poTotals, poShort: poShort, lineShort: lineShort,
     EXP_CATS: EXP_CATS, expCatLabel: expCatLabel, EXP_STATUS: EXP_STATUS, METHOD_LABEL: METHOD_LABEL, ROLES: ROLES, FULL: FULL, RULES: RULES, SCREENS: SCREENS, REPORTS: REPORTS,
     ACCESS_ACTIONS: ACCESS_ACTIONS, ROLE_DESC: ROLE_DESC, accessMatrix: accessMatrix, accessActing: accessActing, accessDiff: accessDiff,
     expBlock: expBlock, expCan: expCan, expAudience: expAudience, expPayers: expPayers, evenSplit: evenSplit, splitOk: splitOk, expShare: expShare, expTouches: expTouches,
