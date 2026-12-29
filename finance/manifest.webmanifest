@@ -1,0 +1,17 @@
+{
+  "id": "/QA-Document-C/finance/",
+  "name": "Meats R Us Finance",
+  "short_name": "MRU Finance",
+  "description": "Meats 'R' Us Finance: invoices, payments, bills, bank & cash, reports and business health.",
+  "start_url": "/QA-Document-C/finance/",
+  "scope": "/QA-Document-C/finance/",
+  "display": "standalone",
+  "background_color": "#2A0F6E",
+  "theme_color": "#2A0F6E",
+  "icons": [
+    { "src": "icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "maskable" },
+    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}
