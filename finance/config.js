@@ -5,5 +5,5 @@ window.FIN_CONFIG = {
   anonKey: "sb_publishable_HqIM1cQJAK7mg8hc7-Pypg_4BgyukIL",
   // Shares the QA app's session key on purpose: one sign-in for every Meats R Us app on this site.
   storageKey: "mru-qa-auth",
-  version: "1.0.0"
+  version: "1.0.1"
 };

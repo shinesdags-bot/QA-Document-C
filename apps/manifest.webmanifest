@@ -1,0 +1,16 @@
+{
+  "name": "Meats 'R' Us Apps",
+  "short_name": "Meats R Us",
+  "description": "Every Meats 'R' Us office app in one place.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#070B18",
+  "theme_color": "#070B18",
+  "icons": [
+    { "src": "icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}

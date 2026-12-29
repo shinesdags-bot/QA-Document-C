@@ -346,6 +346,20 @@
     .doc__foot { margin-top: 16px; font-size: 8.5pt; color: #555; border-top: 1px solid #CCD5C8; padding-top: 6px; }
     .doc h2 { font: 700 13pt/1.2 var(--sans); color: #1D482C; margin: 14px 0 6px; }
   </style>
+<style id="mru-chrome">
+  /* Meats 'R' Us shared chrome: All-apps button + XPLICITDAGS credit (hidden on print) */
+  .mru-allapps { display: inline-grid; place-items: center; flex: none; width: 38px; height: 38px; border-radius: 12px; color: #fff; background: rgba(255,255,255,.10); border: 1px solid rgba(255,255,255,.24); text-decoration: none; transition: background .2s, transform .15s, border-color .2s; }
+  .mru-allapps:hover { background: rgba(255,255,255,.22); border-color: rgba(255,255,255,.4); }
+  .mru-allapps:active { transform: scale(.94); }
+  .mru-allapps svg { display: block; }
+  .top__right .appswitch a, .top__right .appswitch span, .top__right .who b { white-space: nowrap; }
+  .xd-credit { display: flex; justify-content: center; padding: 6px 16px 26px; clear: both; }
+  .xd-credit__pill { display: inline-flex; align-items: center; gap: 11px; padding: 7px 18px 7px 12px; border-radius: 999px; background: #17181D; border: 1px solid rgba(212,176,98,.30); box-shadow: 0 6px 18px rgba(10,12,20,.16); }
+  .xd-credit__pill img { width: 40px; height: auto; display: block; }
+  .xd-credit__pill b { display: block; font: 600 12px/1.15 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; letter-spacing: .1em; color: #D9B45A; }
+  .xd-credit__pill small { display: block; font: 500 10px/1.3 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; letter-spacing: .12em; color: #9C978A; text-transform: uppercase; margin-top: 2px; }
+  @media print { .mru-allapps, .xd-credit { display: none !important; } }
+</style>
 </head>
 <body>
 <svg width="0" height="0" style="position:absolute" aria-hidden="true">
@@ -406,6 +420,7 @@
   <div id="app" class="hidden">
     <header class="top">
       <div class="top__row">
+        <a class="mru-allapps" id="mruAllApps" href="../apps/" title="All Meats 'R' Us apps" aria-label="All apps"><svg width="18" height="18" viewBox="0 0 18 18" fill="currentColor" aria-hidden="true"><circle cx="3" cy="3" r="2"/><circle cx="9" cy="3" r="2"/><circle cx="15" cy="3" r="2"/><circle cx="3" cy="9" r="2"/><circle cx="9" cy="9" r="2"/><circle cx="15" cy="9" r="2"/><circle cx="3" cy="15" r="2"/><circle cx="9" cy="15" r="2"/><circle cx="15" cy="15" r="2"/></svg></a>
         <img class="top__logo" src="logo.png" alt="Meats 'R' Us Procurement" width="72" height="60" />
         <div class="top__title"><b>Meats R Us Purchases</b><span id="topSub">Lists · approval · POs · QA receiving · bills</span></div>
         <div class="top__right">
@@ -420,16 +435,17 @@
     </header>
     <div id="bellPop" class="bellpop hidden"></div>
     <main id="main"><div class="loading">Loading purchases…</div></main>
-    <div class="foot"><span>Meats 'R' Us Purchases v1.0.2</span><span id="footInfo"></span></div>
+    <div class="foot"><span>Meats 'R' Us Purchases v1.0.3</span><span id="footInfo"></span></div>
+    <footer class="xd-credit" aria-label="Developer credit"><div class="xd-credit__pill"><img src="xd-mark.png" alt="XD" width="192" height="116"><div><b>Built by XPLICITDAGS</b><small>Creator · Developer · Programmer</small></div></div></footer>
   </div>
 
   <div id="printDoc"></div>
   <dialog id="dlg"><div class="dlg__bar"><h3 id="dlgTitle"></h3><button type="button" id="dlgX" aria-label="Close">×</button></div><div class="dlg__body" id="dlgBody"></div></dialog>
   <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
 
-  <script src="supabase.js?v=1.0.2"></script>
-  <script src="config.js?v=1.0.2"></script>
-  <script src="pur-store.js?v=1.0.2"></script>
-  <script src="pur-app.js?v=1.0.2"></script>
+  <script src="supabase.js?v=1.0.3"></script>
+  <script src="config.js?v=1.0.3"></script>
+  <script src="pur-store.js?v=1.0.3"></script>
+  <script src="pur-app.js?v=1.0.3"></script>
 </body>
 </html>

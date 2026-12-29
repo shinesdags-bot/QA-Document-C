@@ -1,9 +1,9 @@
 /* Meats R Us Finance service worker: the app shell opens with no internet and shows the last figures saved on this device
    (IndexedDB). Saving changes needs internet in v1. Supabase calls are never cached. Scope: /finance/ only. */
-const VERSION = "1.0.0";
+const VERSION = "1.0.1";
 const CACHE = "mru-fin-v" + VERSION;
 const FILES = ["./", "index.html", "config.js?v=" + VERSION, "supabase.js?v=" + VERSION, "fin-roles.js?v=" + VERSION, "fin-store.js?v=" + VERSION, "fin-app.js?v=" + VERSION,
-  "logo.png", "favicon.png", "apple-touch-icon.png", "icon-192.png", "icon-512.png", "manifest.webmanifest"];
+  "logo.png", "favicon.png", "apple-touch-icon.png", "icon-192.png", "icon-512.png", "manifest.webmanifest", "xd-mark.png"];
 self.addEventListener("install", (e) => { e.waitUntil(caches.open(CACHE).then((c) => c.addAll(FILES)).then(() => self.skipWaiting())); });
 self.addEventListener("activate", (e) => {
   e.waitUntil(caches.keys().then((ks) => Promise.all(ks.filter((k) => k.startsWith("mru-fin-") && k !== CACHE).map((k) => caches.delete(k)))).then(() => self.clients.claim()));

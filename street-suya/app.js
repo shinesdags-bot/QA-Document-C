@@ -147,12 +147,16 @@
   }
 
   /* ================= sign-in ================= */
+  /* v1.6.2: Meats 'R' Us shared chrome. All-apps button (-> /apps/ launcher) and the XPLICITDAGS developer credit.
+     The credit shows on the sign-in / PIN screens and under every screen except the POS sale screen (never over the till). */
+  var ALLAPPS_BTN = '<a class="mru-allapps" id="mruAllApps" href="../apps/" title="All Meats \'R\' Us apps" aria-label="All apps"><svg width="18" height="18" viewBox="0 0 18 18" fill="currentColor" aria-hidden="true"><circle cx="3" cy="3" r="2"/><circle cx="9" cy="3" r="2"/><circle cx="15" cy="3" r="2"/><circle cx="3" cy="9" r="2"/><circle cx="9" cy="9" r="2"/><circle cx="15" cy="9" r="2"/><circle cx="3" cy="15" r="2"/><circle cx="9" cy="15" r="2"/><circle cx="15" cy="15" r="2"/></svg></a>';
+  var XD_CREDIT = '<footer class="xd-credit" aria-label="Developer credit"><div class="xd-credit__pill"><img src="xd-mark.png" alt="XD" width="192" height="116"><div><b>Built by XPLICITDAGS</b><small>Creator · Developer · Programmer</small></div></div></footer>';
   function gate(inner, cls) {
     /* v1.3: full-bleed night-grill hero behind the sign-in / PIN screens (img/vibe/hero-grill.webp, precached by sw.js) */
     document.getElementById("app").innerHTML = '<div class="gate hero-gate' + (cls ? " " + cls : "") + '"><div class="gate-card"><div class="gate-side"><div class="gs-top"><img src="logo.png" alt="Street Suya logo">' +
       '<div class="gs-kicker">Abuja · Utako · Garki</div><h1>Street Suya<br><span class="y">Grilled to fire.</span></h1><div class="gs-tag">Street Suya · Grilled to fire</div></div>' +
       '<div class="gs-bottom"><div class="gs-pill">🔥 Retail &amp; POS</div><div class="small">Works offline. Sales, stock and receipts keep going without internet and sync when you are back online.</div>' +
-      '<div class="tiny gs-by">By Meats \'R\' Us — we\'ve got meat.</div></div></div><div class="gate-main">' + inner + "</div></div></div>";
+      '<div class="tiny gs-by">By Meats \'R\' Us — we\'ve got meat.</div></div></div><div class="gate-main">' + inner + "</div></div>" + XD_CREDIT + "</div>";
   }
   function signInScreen(mode) {
     mode = mode || "in";
@@ -262,14 +266,14 @@
     var a = S.actor, bs = branchesVisible();
     var multi = bs.length > 1;
     var app = document.getElementById("app");
-    app.innerHTML = '<header class="top"><div class="brand"><img src="logo.png" alt=""><div><b>STREET SUYA</b><span>Meats \'R\' Us</span></div></div>' +
+    app.innerHTML = '<header class="top">' + ALLAPPS_BTN + '<div class="brand"><img src="logo.png" alt=""><div><b>STREET SUYA</b><span>Meats \'R\' Us</span></div></div>' +
       '<span class="spacer"></span><nav class="nav">' + VIEWS.filter(function (v) { return can(v[2]) && !v[3]; }).map(function (v) { return '<a href="#' + v[0] + '" data-act="go" data-v="' + v[0] + '" class="' + (S.view === v[0] ? "on" : "") + '">' + v[1] + "</a>"; }).join("") + "</nav>" +
       (multi ? '<select class="branch-sel" data-change="branch" title="Branch this device is working for">' + bs.map(function (b) { return '<option value="' + b.id + '"' + (b.id === S.branch ? " selected" : "") + ">📍 " + esc(b.name) + (b.is_central ? " ★" : "") + "</option>"; }).join("") + "</select>"
         : '<span class="branch-chip">' + esc(branchName(S.branch)) + "</span>") +
       '<button id="bell" class="bell" data-act="go" data-v="alerts" title="Alerts"></button>' +
       '<button id="syncpill" class="pill" data-act="sync-panel"></button>' +
       '<div class="who"><div class="avatar" style="background:' + colourFor(a) + '">' + esc(initials(a.full_name || a.email)) + '</div><div class="small" style="line-height:1.1"><b>' + esc((a.full_name || a.email || "").split(" ")[0]) +
-      '</b><br><span style="color:#bbb">' + esc(ROLE_LABEL[a.role]) + '</span></div>' + (window.V15 ? window.V15.installBtn() : "") + '<button class="btn-x" data-act="lock">Switch</button></div></header><main id="main"></main>';
+      '</b><br><span style="color:#bbb">' + esc(ROLE_LABEL[a.role]) + '</span></div>' + (window.V15 ? window.V15.installBtn() : "") + '<button class="btn-x" data-act="lock">Switch</button></div></header><main id="main"></main>' + XD_CREDIT;
     onStatus(store.status());
     renderView();
   }
@@ -277,6 +281,7 @@
     var main = $("#main"); if (!main) return;
     try {
       main.className = S.view === "pos" ? "pos-main" : "";
+      document.body.classList.toggle("on-pos", S.view === "pos");
       if (S.view === "pos") renderPOS(main);
       else if (window.VIEWS && window.VIEWS[S.view]) window.VIEWS[S.view](main);
       else main.innerHTML = "<p>Unknown screen</p>";
