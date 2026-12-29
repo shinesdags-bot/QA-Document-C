@@ -1,9 +1,9 @@
 /* Meats 'R' Us app launcher service worker: the launcher opens with no internet. Cache-first with background refresh.
    Scope /apps/ only. Supabase calls are never cached. */
-const VERSION = "1.0.1";
+const VERSION = "1.1.0";
 const CACHE = "mru-hub-v" + VERSION;
 const B = ["qa", "inventory", "production", "procurement", "finance", "street-suya", "logistics", "crm", "hr", "ceo"].map((n) => "img/" + n + ".webp");
-const FILES = ["./", "index.html", "config.js?v=" + VERSION, "supabase.js?v=" + VERSION, "hub.js?v=" + VERSION, "manifest.webmanifest",
+const FILES = ["./", "index.html", "hub.js?v=" + VERSION, "manifest.webmanifest",
   "favicon.png", "apple-touch-icon.png", "icon-192.png", "icon-512.png", "img/mru-main-logo.png", "icon-maskable-512.png", "img/xd@2x.png"].concat(B);
 self.addEventListener("install", (e) => { e.waitUntil(caches.open(CACHE).then((c) => c.addAll(FILES)).then(() => self.skipWaiting())); });
 self.addEventListener("activate", (e) => {

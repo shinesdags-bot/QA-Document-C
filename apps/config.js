@@ -1,8 +1,0 @@
-/* Public connection settings (the publishable key is safe to publish; data is protected by Row Level Security).
-   Same Supabase project and session key as every Meats 'R' Us app: one sign-in for all. */
-window.HUB_CONFIG = {
-  url: "https://lqtuwtfwyrhhvkebkgax.supabase.co",
-  anonKey: "sb_publishable_HqIM1cQJAK7mg8hc7-Pypg_4BgyukIL",
-  storageKey: "mru-qa-auth",
-  version: "1.0.1"
-};

@@ -1,4 +1,4 @@
-/* Meats 'R' Us app launcher (/apps/). One page that groups every office app. Same Supabase sign-in as every other app
+/* Meats 'R' Us app launcher (/apps/) v1.1.0. A plain launcher: NO sign-in, no session. Every tile opens the app's own sign-in.
    (session key "mru-qa-auth", same origin). Signed out: the launcher still shows, with a Sign in button.
    Badge counts are read with the user's own session from the existing alert tables only (Purchases pur_*, Finance fin_*,
    Street Suya suya.alerts); any failure just leaves the badge off. */
@@ -105,7 +105,7 @@
     $("#stats").innerHTML =
       '<div class="stat"><i style="background:rgba(52,211,153,.14);color:#6EE7B7">' + svgI('<path d="M5 12.5 10 17l9-10"/>') + "</i><div><b>" + live + "</b><span>Apps live today</span></div></div>" +
       '<div class="stat"><i style="background:rgba(212,176,98,.14);color:#F2D58E">' + svgI('<path d="M12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.1 2.1M16.3 16.3l2.1 2.1M5.6 18.4l2.1-2.1M16.3 7.7l2.1-2.1"/>') + "</i><div><b>" + soon + "</b><span>Coming soon</span></div></div>" +
-      '<div class="stat"><i style="background:rgba(244,63,94,.14);color:#FDA4AF">' + svgI('<path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.9 1.9 0 0 0 3.4 0"/>') + "</i><div><b>" + (waiting == null ? "—" : waiting) + "</b><span>" + (session ? "Waiting for you" : "Sign in to see what waits") + "</span></div></div>" +
+      '<div class="stat"><i style="background:rgba(244,63,94,.14);color:#FDA4AF">' + svgI('<rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/>') + "</i><div><b>1 each</b><span>Own sign-in per app</span></div></div>" +
       '<div class="stat"><i style="background:rgba(45,140,255,.14);color:#8FC1FF">' + svgI('<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>') + '</i><div><b id="clock">' + clock() + "</b><span>Abuja time (WAT)</span></div></div>";
   }
   function clock() { return new Intl.DateTimeFormat("en-GB", { timeZone: TZ, hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).format(new Date()); }
@@ -133,89 +133,17 @@
     var a = ALL.filter(function (x) { return x.id === t.getAttribute("data-id"); })[0];
     $("#noteCard").innerHTML = '<button type="button" class="x" data-close aria-label="Close"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg></button>' +
       '<div class="note-head"><div class="ico">' + icon(a, true) + '</div><div><span class="chip chip--soon" style="position:static;display:inline-block;margin-bottom:8px">Coming soon</span><h3 id="noteTitle">' + esc(a.name) + "</h3></div></div>" +
-      "<p>" + esc(a.soon) + "</p><p style=\"margin:0\"><small>It will open here on the same sign-in as every other Meats 'R' Us app.</small></p>" +
+      "<p>" + esc(a.soon) + "</p><p style=\"margin:0\"><small>It will open from here, on its own sign-in.</small></p>" +
       '<div class="row" style="margin-top:18px"><span class="spacer" style="flex:1"></span><button type="button" class="btn btn--gold" data-close>Got it</button></div>';
     $("#noteScrim").classList.add("on");
     var b = $("#noteCard .btn--gold"); if (b) b.focus();
   });
 
-  /* ---------- Supabase session (shared with every app) ---------- */
-  var sb = null, session = null;
-  try {
-    sb = window.supabase.createClient(CFG.url, CFG.anonKey, { auth: { storageKey: CFG.storageKey, persistSession: true, autoRefreshToken: true, detectSessionInUrl: false } });
-  } catch (e) { sb = null; }
-
-  function firstName(u) {
-    var m = (u && u.user_metadata) || {}, full = String(m.full_name || m.name || "").trim();
-    if (/\bdags\b/i.test(full)) return "Dags";               // Shines Dags goes by Dags
-    if (full) return full.split(/\s+/)[0];
-    var e = String((u && u.email) || "").split("@")[0].replace(/[._-]+/g, " ").trim();
-    if (/dags/i.test(e)) return "Dags";
-    return e ? e.charAt(0).toUpperCase() + e.slice(1).split(" ")[0] : "";
-  }
-  function initials(u) {
-    var m = (u && u.user_metadata) || {}, full = String(m.full_name || u.email || "?").trim();
-    return full.split(/[\s@._-]+/).filter(Boolean).slice(0, 2).map(function (w) { return w.charAt(0).toUpperCase(); }).join("") || "?";
-  }
-  function drawAccount() {
-    var u = session && session.user, fn = u ? firstName(u) : "";
-    $("#greet").textContent = part() + (fn ? ", " + fn : "");
-    $("#lede").innerHTML = u ? "Every office, one place. <b>" + ALL.filter(function (a) { return !a.soon; }).length + " apps</b> are open to you on this sign-in." : "Every office, one place. <b>Sign in</b> once to open every Meats 'R' Us app.";
-    $("#acct").innerHTML = u
-      ? '<div class="who"><div class="avatar">' + esc(initials(u)) + '</div><div class="nm">' + esc((u.user_metadata && u.user_metadata.full_name) || u.email) + '<small>Signed in · all apps</small></div><button type="button" class="btn btn--ghost" id="out">Sign out</button></div>'
-      : '<button type="button" class="btn btn--gold" id="signIn">' + svgI('<path d="M15 3h3a3 3 0 0 1 3 3v12a3 3 0 0 1-3 3h-3M10 17l5-5-5-5M15 12H3"/>') + "Sign in</button>";
-    var si = $("#signIn"); if (si) si.addEventListener("click", function () { $("#signErr").textContent = ""; $("#signScrim").classList.add("on"); setTimeout(function () { $("#em").focus(); }, 30); });
-    var so = $("#out"); if (so) so.addEventListener("click", async function () { if (!confirm("Sign out of every Meats 'R' Us app on this device?")) return; try { await sb.auth.signOut(); } catch (e) {} session = null; waiting = null; clearCounts(); drawAccount(); stats(); });
-    stats();
-  }
-  $("#signForm").addEventListener("submit", async function (e) {
-    e.preventDefault(); if (!sb) { $("#signErr").textContent = "Sign-in is not available right now. Check your connection."; return; }
-    var go = $("#signGo"); go.disabled = true; go.textContent = "Signing in…"; $("#signErr").textContent = "";
-    try {
-      var r = await sb.auth.signInWithPassword({ email: $("#em").value.trim(), password: $("#pw").value });
-      if (r.error) throw r.error;
-      session = r.data.session; closeAll(); $("#pw").value = ""; drawAccount(); counts();
-    } catch (err) { $("#signErr").textContent = /invalid/i.test(err.message || "") ? "That email and password don't match. Try again." : (navigator.onLine === false ? "You're offline. Connect to sign in." : (err.message || "Could not sign in.")); }
-    go.disabled = false; go.textContent = "Sign in";
-  });
-
-  /* ---------- badge counts (cheap reads, own session, existing tables only) ---------- */
-  function clearCounts() { document.querySelectorAll("[data-count]").forEach(function (b) { b.hidden = true; }); }
-  function setCount(k, n, title) { var b = document.querySelector('[data-count="' + k + '"]'); if (!b) return; if (n > 0) { b.textContent = n > 99 ? "99+" : String(n); b.title = title || ""; b.hidden = false; } else b.hidden = true; }
-  function timed(p) { return Promise.race([Promise.resolve(p), new Promise(function (_, rej) { setTimeout(function () { rej(new Error("timeout")); }, 8000); })]); }
-  async function counts() {
-    if (!sb || !session || navigator.onLine === false) return;
-    var uid = session.user.id, tot = 0, got = false;
-    var pur = (async function () {
-      var a = await timed(sb.rpc("pur_pending_count")), b = await timed(sb.from("pur_alerts").select("id", { count: "exact", head: true }).eq("user_id", uid).is("read_at", null));
-      var mine = (!a.error && a.data && +a.data.mine_to_approve) || 0, unread = (!b.error && b.count) || 0;
-      if (a.error && b.error) return; got = true;
-      var n = Math.max(mine, unread); tot += n;
-      setCount("pur", n, (mine ? mine + " list" + (mine > 1 ? "s" : "") + " waiting for your approval" : "") + (unread ? (mine ? " · " : "") + unread + " unread alert" + (unread > 1 ? "s" : "") : ""));
-      if (mine) $('[data-sub="purchases"]').innerHTML = "<b>" + mine + " to approve</b> · POs";
-    })();
-    var fin = (async function () {
-      var r = await timed(sb.rpc("fin_pending_count")); if (r.error || !r.data) return; got = true;
-      var n = +r.data.unread || 0; tot += n; setCount("fin", n, n + " unread Finance alert" + (n > 1 ? "s" : ""));
-    })();
-    var suya = (async function () {
-      var s = sb.schema("suya"), m = await timed(s.from("members").select("id").eq("user_id", uid).eq("deleted", false));
-      if (m.error || !m.data || !m.data.length) return;
-      var r = await timed(s.from("alerts").select("id", { count: "exact", head: true }).in("member_id", m.data.map(function (x) { return x.id; })).is("read_at", null).eq("deleted", false));
-      if (r.error) return; got = true;
-      var n = r.count || 0; tot += n; setCount("suya", n, n + " unread Street Suya alert" + (n > 1 ? "s" : ""));
-    })();
-    await Promise.all([pur, fin, suya].map(function (p) { return p.catch(function () {}); }));
-    waiting = got ? tot : null; stats();
-  }
-
-  stats(); drawAccount();
-  if (sb) {
-    sb.auth.getSession().then(function (r) { session = (r && r.data && r.data.session) || null; drawAccount(); counts(); }).catch(function () {});
-    sb.auth.onAuthStateChange(function (ev, s) { if (ev === "SIGNED_OUT") { session = null; clearCounts(); waiting = null; drawAccount(); } else if (s && (!session || s.user.id !== session.user.id)) { session = s; drawAccount(); counts(); } });
-    window.addEventListener("online", counts);
-    document.addEventListener("visibilitychange", function () { if (document.visibilityState === "visible") counts(); });
-  }
+  /* ---------- no sign-in here: every app keeps its own sign-in screen (Dags, 29 Dec 2026) ---------- */
+  $("#greet").textContent = part();
+  $("#lede").innerHTML = "Every office, one place. <b>" + ALL.filter(function (a) { return !a.soon; }).length + " apps</b> live, each on its <b>own sign-in</b>.";
+  $("#acct").innerHTML = "";
+  stats();
 
   /* ---------- offline shell ---------- */
   if ("serviceWorker" in navigator && (location.protocol === "https:" || location.hostname === "localhost" || location.hostname === "127.0.0.1")) navigator.serviceWorker.register("sw.js").catch(function () {});
