@@ -4,5 +4,5 @@ window.HUB_CONFIG = {
   url: "https://lqtuwtfwyrhhvkebkgax.supabase.co",
   anonKey: "sb_publishable_HqIM1cQJAK7mg8hc7-Pypg_4BgyukIL",
   storageKey: "mru-qa-auth",
-  version: "1.0.0"
+  version: "1.0.1"
 };
