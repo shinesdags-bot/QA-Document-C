@@ -191,6 +191,12 @@
   .pillar { border-radius: 16px; padding: 18px; background: linear-gradient(160deg, var(--c), rgba(10,12,24,.9) 85%); border: 1px solid rgba(255,255,255,.08); }
   .pillar b { display: block; font: 800 16px/1.25 var(--display); margin-bottom: 6px; }
   .pillar span { color: #D3D9E6; font-size: 13px; line-height: 1.5; }
+  /* ---------- faint photo theme (Dags, 31 Dec 2026) ---------- */
+  body::after { content: ""; position: fixed; inset: 0; pointer-events: none; z-index: 0; opacity: .085;
+    background: url(img/theme/steak.webp) right -60px top -40px / 760px auto no-repeat, url(img/theme/chicken.webp) left -80px bottom -60px / 520px auto no-repeat;
+    filter: saturate(.8) blur(1px); mask-image: radial-gradient(ellipse at 50% 50%, transparent 25%, #000 80%); -webkit-mask-image: radial-gradient(ellipse at 50% 50%, transparent 25%, #000 80%); }
+  .about-hero { background: linear-gradient(100deg, rgba(60,6,12,.94) 35%, rgba(60,6,12,.72) 70%, rgba(12,14,26,.55)), url(img/theme/steak.webp) right center / cover no-repeat !important; }
+  .about-card { background: linear-gradient(180deg, rgba(10,12,24,.80), rgba(10,12,24,.96) 60%), var(--img) center top / cover no-repeat; }
 </style>
 </head>
 <body>
@@ -230,9 +236,9 @@
       <p>Meats 'R' Us is the premier destination for high quality meats in Nigeria: an extensive selection of the finest cuts, sourced from our own farm in Kuje, Abuja and the best local suppliers. Carefully selected, expertly processed.</p>
     </div>
     <div class="about-grid">
-      <div class="about-card" style="--c:#E5262B"><span class="k">Our story</span><p>Our journey began with a simple mission: to become a <b>one-stop shop for all halal meat products</b>. Our founder saw the need for a meat-centric shop in Nigeria that not only sold premium products but also taught customers the art of meat selection, preparation and cooking. We choose suppliers on animal welfare, sustainability and quality, and stay traceable and transparent at every step of the supply chain.</p></div>
-      <div class="about-card" style="--c:#1E6FE0"><span class="k">Our mission</span><p>To offer an <b>unmatched selection of high quality and halal meat products</b>, through our dedication to ethical practices from farm to fork.</p></div>
-      <div class="about-card" style="--c:#B8892F"><span class="k">Our vision</span><p>To become the <b>premier destination for exceptional halal meats</b>, known for quality and integrity.</p></div>
+      <div class="about-card" style="--c:#E5262B;--img:url(img/theme/story.webp)"><span class="k">Our story</span><p>Our journey began with a simple mission: to become a <b>one-stop shop for all halal meat products</b>. Our founder saw the need for a meat-centric shop in Nigeria that not only sold premium products but also taught customers the art of meat selection, preparation and cooking. We choose suppliers on animal welfare, sustainability and quality, and stay traceable and transparent at every step of the supply chain.</p></div>
+      <div class="about-card" style="--c:#1E6FE0;--img:url(img/theme/mission.webp)"><span class="k">Our mission</span><p>To offer an <b>unmatched selection of high quality and halal meat products</b>, through our dedication to ethical practices from farm to fork.</p></div>
+      <div class="about-card" style="--c:#B8892F;--img:url(img/theme/vision.webp)"><span class="k">Our vision</span><p>To become the <b>premier destination for exceptional halal meats</b>, known for quality and integrity.</p></div>
     </div>
     <div class="pillars">
       <div class="pillar" style="--c:rgba(46,160,90,.55)"><b>100% Halal-certified</b><span>Every cut processed to halal standards, clean and safe.</span></div>
@@ -252,6 +258,6 @@
 
 <div class="scrim" id="noteScrim" role="dialog" aria-modal="true" aria-labelledby="noteTitle"><div class="card" id="noteCard"></div></div>
 
-<script src="hub.js?v=1.2.0"></script>
+<script src="hub.js?v=1.3.0"></script>
 </body>
 </html>
