@@ -170,6 +170,27 @@
   .xd-credit b span { letter-spacing: .14em; }
   .xd-credit small { display: block; font: 500 10px/1.3 var(--sans); letter-spacing: .12em; color: #8D8778; text-transform: uppercase; margin-top: 2px; }
   @media print { .xd-credit { display: none !important; } }
+  /* ---------- about the business ---------- */
+  .about { margin-top: 40px; }
+  .about h2 { display: flex; align-items: center; gap: 12px; margin: 0 0 14px; font: 700 12px/1 var(--sans); letter-spacing: .2em; text-transform: uppercase; color: #AEB7CE; }
+  .about h2 em { font-style: normal; color: var(--faint); letter-spacing: .06em; font-weight: 600; }
+  .about h2::after { content: ""; flex: 1; height: 1px; background: linear-gradient(90deg, var(--line), transparent); }
+  .about-hero { position: relative; overflow: hidden; border-radius: 22px; padding: 30px 34px; border: 1px solid rgba(249,3,6,.28);
+    background: radial-gradient(600px 260px at 100% 0%, rgba(249,3,6,.28), transparent 70%), linear-gradient(135deg, rgba(120,10,20,.55), rgba(12,14,26,.92)); }
+  .about-hero h3 { margin: 0 0 8px; font: 800 30px/1.15 var(--display); letter-spacing: -.01em; }
+  .about-hero h3 span { color: #FF4D4F; }
+  .about-hero p { margin: 0; max-width: 860px; color: #D9DEEA; font-size: 15px; line-height: 1.6; }
+  .about-hero .since { position: absolute; right: 30px; top: 26px; text-align: right; font: 800 44px/1 var(--display); color: rgba(255,255,255,.92); }
+  .about-hero .since small { display: block; font: 700 11px/1.4 var(--sans); letter-spacing: .18em; text-transform: uppercase; color: var(--gold-2); }
+  .about-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; margin-top: 14px; }
+  .about-card { border-radius: 18px; padding: 22px 22px 20px; border: 1px solid var(--line); background: rgba(255,255,255,.035); }
+  .about-card .k { display: inline-block; margin-bottom: 10px; padding: 5px 10px; border-radius: 999px; font: 800 11px/1 var(--sans); letter-spacing: .16em; text-transform: uppercase; color: #fff; background: var(--c); }
+  .about-card p { margin: 0; color: #C9D0E0; font-size: 14px; line-height: 1.6; }
+  .about-card b { color: #fff; }
+  .pillars { display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px; margin-top: 14px; }
+  .pillar { border-radius: 16px; padding: 18px; background: linear-gradient(160deg, var(--c), rgba(10,12,24,.9) 85%); border: 1px solid rgba(255,255,255,.08); }
+  .pillar b { display: block; font: 800 16px/1.25 var(--display); margin-bottom: 6px; }
+  .pillar span { color: #D3D9E6; font-size: 13px; line-height: 1.5; }
 </style>
 </head>
 <body>
@@ -201,6 +222,26 @@
   <main id="groups"></main>
   <p class="empty" id="empty">No app matches that search.</p>
 
+  <section class="about" aria-labelledby="aboutTitle">
+    <h2 id="aboutTitle">About Meats 'R' Us <em>Our story, mission and vision</em></h2>
+    <div class="about-hero">
+      <div class="since"><small>Serving Abuja since</small>2021</div>
+      <h3>Premium halal meat, <span>from our Kuje farm</span> to your table.</h3>
+      <p>Meats 'R' Us is the premier destination for high quality meats in Nigeria: an extensive selection of the finest cuts, sourced from our own farm in Kuje, Abuja and the best local suppliers. Carefully selected, expertly processed.</p>
+    </div>
+    <div class="about-grid">
+      <div class="about-card" style="--c:#E5262B"><span class="k">Our story</span><p>Our journey began with a simple mission: to become a <b>one-stop shop for all halal meat products</b>. Our founder saw the need for a meat-centric shop in Nigeria that not only sold premium products but also taught customers the art of meat selection, preparation and cooking. We choose suppliers on animal welfare, sustainability and quality, and stay traceable and transparent at every step of the supply chain.</p></div>
+      <div class="about-card" style="--c:#1E6FE0"><span class="k">Our mission</span><p>To offer an <b>unmatched selection of high quality and halal meat products</b>, through our dedication to ethical practices from farm to fork.</p></div>
+      <div class="about-card" style="--c:#B8892F"><span class="k">Our vision</span><p>To become the <b>premier destination for exceptional halal meats</b>, known for quality and integrity.</p></div>
+    </div>
+    <div class="pillars">
+      <div class="pillar" style="--c:rgba(46,160,90,.55)"><b>100% Halal-certified</b><span>Every cut processed to halal standards, clean and safe.</span></div>
+      <div class="pillar" style="--c:rgba(30,111,224,.6)"><b>Farm-to-fork traceability</b><span>Full transparency from our farm to your table.</span></div>
+      <div class="pillar" style="--c:rgba(229,38,43,.6)"><b>2–3 hour delivery in Abuja</b><span>Delivered fresh in our cold vans.</span></div>
+      <div class="pillar" style="--c:rgba(124,70,224,.6)"><b>Premium, hygienic meat</b><span>Highest standards in hygiene, packaging and quality control.</span></div>
+    </div>
+  </section>
+
   <footer class="xd-credit" aria-label="Developer credit">
     <div class="xd-credit__pill">
       <img src="img/xd@2x.png" alt="XD" width="192" height="116">
@@ -211,6 +252,6 @@
 
 <div class="scrim" id="noteScrim" role="dialog" aria-modal="true" aria-labelledby="noteTitle"><div class="card" id="noteCard"></div></div>
 
-<script src="hub.js?v=1.1.0"></script>
+<script src="hub.js?v=1.2.0"></script>
 </body>
 </html>
