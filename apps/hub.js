@@ -65,7 +65,7 @@
       { id: "timeoff", name: "Time Off", sub: "Leave requests", soon: "Leave requests and approvals, with balances per employee.", svg: "timeoff", c: "#F59E0B" }
     ]],
     ["Workspace", "Oversight & sign-off", [
-      { id: "ceo", name: "CEO Overview", sub: "Street Suya CEO view", href: "../street-suya/#ceo", badge: "ceo", c: "#D42A36" },
+      { id: "ceo", name: "CEO Overview", sub: "The whole business in one view", href: "../ceo/", badge: "ceo", c: "#D42A36" },
       { id: "approvals", name: "Approvals", sub: "One inbox to sign off", soon: "A central approvals inbox: purchase lists, expenses, credit notes and journals from every app in one place.", svg: "approvals", c: "#10B981" },
       { id: "documents", name: "Documents", sub: "Shared files", soon: "Company documents and templates shared across offices.", svg: "documents", c: "#7C8DB5" }
     ]]

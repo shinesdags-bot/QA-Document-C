@@ -1,6 +1,6 @@
 /* Meats 'R' Us app launcher service worker: the launcher opens with no internet. Cache-first with background refresh.
    Scope /apps/ only. Supabase calls are never cached. */
-const VERSION = "1.3.0";
+const VERSION = "1.3.1";
 const CACHE = "mru-hub-v" + VERSION;
 const B = ["qa", "inventory", "production", "procurement", "finance", "street-suya", "logistics", "crm", "hr", "ceo"].map((n) => "img/" + n + ".webp");
 const FILES = ["./", "index.html", "hub.js?v=" + VERSION, "manifest.webmanifest",
